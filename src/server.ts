@@ -2,7 +2,9 @@ import express from 'express';import http from 'http';import {Server} from 'sock
 import jwt from 'jsonwebtoken';import helmet from 'helmet';import cors from 'cors';import QRCode from 'qrcode';
 import fs from 'fs';import path from 'path';import {randomInt} from 'crypto';
 
-const PORT=+(process.env.PORT||3000), SECRET=process.env.JWT_SECRET||'';
+
+const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
+const SECRET = process.env.JWT_SECRET || '';
 const PUBLIC_URL=process.env.PUBLIC_URL||`http://localhost:${PORT}`;
 if(SECRET.length<16){console.error('JWT_SECRET must be at least 16 characters');process.exit(1);}
 const pool=new Pool({connectionString:process.env.DATABASE_URL, ssl:{rejectUnauthorized: false}});
@@ -122,4 +124,4 @@ async function session(r:Room){
   catch(e){console.error('persist failed',e);}
 }
 setInterval(()=>{for(const [c,r] of rooms)if(r.state==='lobby'&&Date.now()-r.active>3600e3&&![...r.players.values()].some(p=>p.online))rooms.delete(c);},60000);
-migrate().then(()=>server.listen(PORT,'0.0.0.0',()=>console.log('listening',PORT))).catch(e=>{console.error(e);process.exit(1);});
+migrate().then(() => server.listen(PORT, '0.0.0.0', () => {console.log('FaceOffParty listening on 0.0.0.0:', PORT);})).catch(e => {console.error(e);process.exit(1);});
