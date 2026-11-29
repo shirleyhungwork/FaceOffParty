@@ -122,4 +122,4 @@ async function session(r:Room){
   catch(e){console.error('persist failed',e);}
 }
 setInterval(()=>{for(const [c,r] of rooms)if(r.state==='lobby'&&Date.now()-r.active>3600e3&&![...r.players.values()].some(p=>p.online))rooms.delete(c);},60000);
-migrate().then(()=>server.listen(PORT,()=>console.log('listening',PORT))).catch(e=>{console.error(e);process.exit(1);});
+migrate().then(()=>server.listen(PORT,'0.0.0.0',()=>console.log('listening',PORT))).catch(e=>{console.error(e);process.exit(1);});
