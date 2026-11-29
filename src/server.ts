@@ -5,7 +5,7 @@ import fs from 'fs';import path from 'path';import {randomInt} from 'crypto';
 const PORT=+(process.env.PORT||3000), SECRET=process.env.JWT_SECRET||'';
 const PUBLIC_URL=process.env.PUBLIC_URL||`http://localhost:${PORT}`;
 if(SECRET.length<16){console.error('JWT_SECRET must be at least 16 characters');process.exit(1);}
-const pool=new Pool({connectionString:process.env.DATABASE_URL});
+const pool=new Pool({connectionString:process.env.DATABASE_URL, ssl:{rejectUnauthorized: false}});
 const AVATARS=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAMES=['quickdraw','tapfrenzy','perfectfive'];
 const POINTS=[10,7,5,3,2,1];
