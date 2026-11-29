@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: party, POSTGRES_PASSWORD: party, POSTGRES_DB: party}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL","pg_isready -U party"], interval: 5s, retries: 10}
+  app:
+    build: .
+    env_file: .env
+    environment: {DATABASE_URL: "postgres://party:party@db:5432/party"}
+    ports: ["3000:3000"]
+    depends_on: {db: {condition: service_healthy}}
+    restart: unless-stopped
+volumes: {pgdata: {}}

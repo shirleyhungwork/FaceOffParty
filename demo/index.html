@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Party Pack — Quick Draw · Tap Frenzy · Perfect Five</title>
+<style>
+:root{--bg:#f3efff;--fg:#1b1340;--card:#ffffffd9;--ac:#7c3aed;--ac2:#f43f5e;--ok:#16a34a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0a24;--fg:#f4f0ff;--card:#1d1640d9;--ac:#a78bfa;--ac2:#fb7185;--ok:#4ade80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e0a24;--fg:#f4f0ff;--card:#1d1640d9;--ac:#a78bfa;--ac2:#fb7185;--ok:#4ade80;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#ui{position:relative;z-index:1;width:min(92vw,460px);background:var(--card);backdrop-filter:blur(8px);border-radius:24px;padding:24px;text-align:center;box-shadow:0 10px 40px #0004}
+h1{margin:0 0 4px;font-size:2rem}h2{margin:.2rem 0}p{margin:.4rem 0;opacity:.85}
+button,input{font:inherit;border-radius:14px;border:2px solid var(--ac);padding:12px 16px;margin:4px;background:transparent;color:var(--fg)}
+button{background:var(--ac);color:#fff;font-weight:700;cursor:pointer;touch-action:manipulation}
+.pad{display:flex;align-items:center;justify-content:center;height:220px;border-radius:20px;font-size:1.6rem;font-weight:800;color:#fff;user-select:none;touch-action:manipulation;margin:12px 0}
+table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:6px;border-bottom:1px solid #8884;text-align:left}td:last-child{text-align:right;font-weight:700}
+.big{font-size:3rem}
+</style></head><body>
+<canvas id="c"></canvas><div id="ui"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),ui=$('#ui'),show=h=>ui.innerHTML=h;
+const GAMES=['Quick Draw','Tap Frenzy','Perfect Five'],PTS=[10,7,5,3,2,1],AV=['🦊','🐼','🐸','🦄','🐙','🐯'];
+let names=[],tot=[],gi=0,cur=0,res=[],boost=1;
+// 3D backdrop
+let scene,cam,ren,objs=[];
+try{scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);cam.position.z=9;
+ren=new THREE.WebGLRenderer({canvas:$('#c'),alpha:true,antialias:true});ren.setSize(innerWidth,innerHeight);
+const geo=[new THREE.TorusKnotGeometry(.7,.25,64,12),new THREE.IcosahedronGeometry(.9),new THREE.OctahedronGeometry(.9),new THREE.TorusGeometry(.8,.3,12,32)];
+for(let i=0;i<14;i++){const m=new THREE.Mesh(geo[i%4],new THREE.MeshNormalMaterial());m.position.set((Math.random()-.5)*18,(Math.random()-.5)*11,-Math.random()*6);m.userData.s=.2+Math.random()*.6;scene.add(m);objs.push(m);}
+addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();});
+(function a(){requestAnimationFrame(a);objs.forEach(o=>{o.rotation.x+=.005*o.userData.s*boost;o.rotation.y+=.008*o.userData.s*boost;o.position.y+=Math.sin(Date.now()/1000*o.userData.s+o.id)*.004;});boost+=(1-boost)*.02;ren.render(scene,cam);})();}catch(e){}
+// flow
+function setup(n=3){show(`<div class="big">🎉</div><h1>Party Pack</h1><p>Pass-and-play demo · Quick Draw, Tap Frenzy, Perfect Five</p>
+<p>Players: <button onclick="setup(Math.max(2,${n}-1))">−</button><b> ${n} </b><button onclick="setup(Math.min(6,${n}+1))">+</button></p>
+${Array.from({length:n},(_,i)=>`<input id="n${i}" maxlength="12" placeholder="${AV[i]} Player ${i+1}" style="width:70%">`).join('<br>')}<br><button onclick="start(${n})">Start party</button>`);}
+function start(n){names=Array.from({length:n},(_,i)=>AV[i]+' '+($('#n'+i).value.trim()||'Player '+(i+1)));tot=names.map(()=>0);gi=0;round();}
+function round(){cur=0;res=names.map(()=>0);show(`<h2>Game ${gi+1} of 3</h2><div class="big">${['⚡','👆','🎯'][gi]}</div><h1>${GAMES[gi]}</h1><p>${['Wait for green, then tap as fast as you can. Too early scores 0.','Tap as many times as you can in 8 seconds.','Hold the button and release at exactly 5.00 seconds. The timer hides!'][gi]}</p><button onclick="turn()">Let’s go</button>`);}
+function turn(){if(cur>=names.length)return results();show(`<h2>Pass to</h2><div class="big">${names[cur].split(' ')[0]}</div><h1>${names[cur].split(' ').slice(1).join(' ')}</h1><button onclick="countdown()">I’m ready</button>`);}
+function countdown(){let n=3;const t=()=>{if(!n){return[qd,tf,pf][gi]();}show(`<div class="big">${n}</div>`);n--;setTimeout(t,700);};t();}
+function done(s,msg){res[cur]=s;show(`<h2>${msg}</h2><div class="big">${s}</div><p>points</p>`);cur++;setTimeout(turn,1300);}
+function qd(){let go=0,t0=0,to;show(`<div class="pad" id="p" style="background:var(--ac2)">Wait…</div>`);const p=$('#p');
+to=setTimeout(()=>{go=1;t0=performance.now();p.style.background='var(--ok)';p.textContent='TAP!';},2000+Math.random()*3500);
+p.onpointerdown=()=>{clearTimeout(to);if(!go)return done(0,'Too soon! 💥');const rt=Math.round(performance.now()-t0);done(Math.max(0,1000-rt),rt+' ms ⚡');};}
+function tf(){let n=0,end=performance.now()+8000;show(`<h2 id="tl">8.0s</h2><div class="pad" id="p" style="background:var(--ac)">TAP! <span id="n" style="margin-left:10px">0</span></div>`);
+const p=$('#p');p.onpointerdown=()=>{n++;$('#n').textContent=n;p.style.transform='scale(.96)';setTimeout(()=>p.style.transform='',60);};
+const i=setInterval(()=>{const l=end-performance.now();if(l<=0){clearInterval(i);done(n*10,n+' taps 👆');}else $('#tl').textContent=(l/1000).toFixed(1)+'s';},50);}
+function pf(){let t0=0,iv;show(`<h2>Hold… release at 5.00</h2><div class="pad" id="p" style="background:var(--ac);touch-action:none">HOLD</div><h1 id="t">0.00</h1>`);
+const p=$('#p');p.onpointerdown=e=>{p.setPointerCapture(e.pointerId);t0=performance.now();iv=setInterval(()=>{const s=(performance.now()-t0)/1000;$('#t').textContent=s<1.5?s.toFixed(2):'?.??';},30);};
+p.onpointerup=()=>{if(!t0)return;clearInterval(iv);const d=performance.now()-t0;done(Math.max(0,Math.round(1000-Math.abs(d-5000)/2)),(d/1000).toFixed(2)+'s 🎯');};}
+function results(){const order=res.map((s,i)=>i).sort((a,b)=>res[b]-res[a]);order.forEach((pi,r)=>tot[pi]+=PTS[Math.min(r,5)]);
+show(`<h2>${GAMES[gi]} results</h2><table>${order.map((i,r)=>`<tr><td>${r+1}. ${names[i]}</td><td>${res[i]} (+${PTS[Math.min(r,5)]})</td></tr>`).join('')}</table>
+<h2>Standings</h2><table>${names.map((n,i)=>[n,tot[i]]).sort((a,b)=>b[1]-a[1]).map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table>
+<button onclick="${gi<2?'gi++;round()':'final()'}">${gi<2?'Next game':'Crown the champion'}</button>`);}
+function final(){const w=tot.indexOf(Math.max(...tot));boost=14;show(`<div class="big">👑</div><h2>Champion</h2><h1>${names[w]}</h1><p>${tot[w]} points</p><button onclick="setup(names.length)">Play again</button>`);}
+setup();
+</script></body></html>
