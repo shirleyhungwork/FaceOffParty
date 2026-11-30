@@ -109,11 +109,19 @@ io.on('connection',s=>{
   s.on('room:start',(cb?:Function)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid)return cb?.({error:'not_host'});
     if(r.state!=='lobby'||[...r.players.values()].filter(p=>p.online).length<2)return cb?.({error:'need_2_players'});cb?.({ok:true});session(r).catch(console.error);});
   s.on('input',(e:{type:string})=>{const r=rooms.get(s.data.code);if(r?.round)onInput(r,r.round,uid,String(e?.type));});
-  s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){p.online=false;push(r);
-  s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){p.online=false;push(r);if(![...r.players.values()].some(x=>x.online)){scheduleRoomExpiry(r);}}});
-    // Keep the room if anyone else is connected.
-    // Expire it when nobody remains.
-    void expireRoomIfEmpty(r);
+  s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){p.online=false;p.sock=undefined;
+    // Before the game starts, remove disconnected
+    // players from the visible lobby immediately.
+    if(r.state==='lobby'){
+      r.players.delete(uid);
+    }
+    // Update the lobby on everyone's device.
+    push(r);
+    // Keep the room if at least one player remains online.
+    // Otherwise allow 30 seconds for reconnection.
+    if(![...r.players.values()].some(x=>x.online)){
+      scheduleRoomExpiry(r);
+    }}});
   }});
 });
 
