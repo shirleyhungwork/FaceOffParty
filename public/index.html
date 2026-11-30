@@ -123,6 +123,8 @@ async function createRoom(){
       <p class="muted">Mode: ${selectedMode==='online'?'Online':'In-person'}</p><div id="lobbyArea"><p>Connecting to your room…</p></div><p id="toast"></p>`);
     // The server automatically attaches the room creator's socket by guest user ID.
     // room:update will populate the live lobby.
+	// The server automatically attaches the host using their guest user ID.
+	connectSocket();
   }catch(e){landing(e.message);}
 }
 async function joinRoom(){

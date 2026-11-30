@@ -80,7 +80,7 @@ io.on('connection',s=>{
   s.on('room:kick',(id:string)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid||id===uid||r.state!=='lobby')return;
     const p=r.players.get(id);if(!p)return;if(p.sock)io.sockets.sockets.get(p.sock)?.leave(r.code),io.to(p.sock).emit('room:kicked');r.players.delete(id);push(r);});
   s.on('room:start',(cb?:Function)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid)return cb?.({error:'not_host'});
-    if(r.state!=='lobby'||r.players.size<2)return cb?.({error:'need_2_players'});cb?.({ok:true});session(r).catch(console.error);});
+    if(r.state!=='lobby'||[...r.players.values()].filter(p=>p.online).length<2)return cb?.({error:'need_2_players'});cb?.({ok:true});session(r).catch(console.error);});
   s.on('input',(e:{type:string})=>{const r=rooms.get(s.data.code);if(r?.round)onInput(r,r.round,uid,String(e?.type));});
   s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){p.online=false;push(r);}});
 });
