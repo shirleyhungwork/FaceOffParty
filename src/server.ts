@@ -12,7 +12,7 @@ const AVATARS=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','�
 const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAMES=['quickdraw','tapfrenzy','perfectfive'];
 const POINTS=[10,7,5,3,2,1];
 type P={id:string;name:string;avatar:string;sock?:string;online:boolean;total:number};
-type Round={game:string;open:boolean;armed:boolean;t0:number;res:Map<string,number>;down:Map<string,number>;last:Map<string,number>};
+type Round={game:string;open:boolean;armed:boolean;t0:number;res:Map<string,number>;down:Map<string,number>;last:Map<string,number>;detail:Map<string,string>;};
 type Room={code:string;hostId:string;mode:string;max:number;state:'lobby'|'playing';players:Map<string,P>;round?:Round;active:number;expiryTimer?:ReturnType<typeof setTimeout>;};
 const rooms=new Map<string,Room>();
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
@@ -126,34 +126,66 @@ io.on('connection',s=>{
  });
 });
 
+
 function onInput(r:Room,rd:Round,uid:string,type:string){
-  if(!r.players.has(uid))return;const now=Date.now();
+  if(!r.players.has(uid))return;
+  const now=Date.now();
+
   if(rd.game==='quickdraw'&&type==='tap'){
     if(rd.res.has(uid))return;
-    rd.res.set(uid,rd.open?Math.max(0,1000-(now-rd.t0)):0);              // pressing before GO scores 0
+
+    if(!rd.open){
+      rd.res.set(uid,0);
+      rd.detail.set(uid,'False start');
+    }else{
+      const elapsed=now-rd.t0;
+      rd.res.set(uid,Math.max(0,1000-elapsed));
+      rd.detail.set(uid,`${(elapsed/1000).toFixed(2)}s reaction time`);
+    }
+
   }else if(rd.game==='tapfrenzy'&&type==='tap'&&rd.open){
-    if(now-(rd.last.get(uid)||0)<40)return;rd.last.set(uid,now);          // anti-autoclicker cap ~25/s
+    if(now-(rd.last.get(uid)||0)<40)return;
+    rd.last.set(uid,now);
     rd.res.set(uid,(rd.res.get(uid)||0)+10);
+
   }else if(rd.game==='perfectfive'&&rd.open&&!rd.res.has(uid)){
-    if(type==='down'&&!rd.down.has(uid))rd.down.set(uid,now);
-    if(type==='up'&&rd.down.has(uid))rd.res.set(uid,Math.max(0,Math.round(1000-Math.abs(now-rd.down.get(uid)!-5000)/2)));
+    if(type==='down'&&!rd.down.has(uid)){
+      rd.down.set(uid,now);
+    }
+
+    if(type==='up'&&rd.down.has(uid)){
+      const duration=now-rd.down.get(uid)!;
+      const difference=Math.abs(duration-5000);
+
+      rd.res.set(uid,Math.max(0,Math.round(1000-difference/2)));
+
+      if(difference===0){
+        rd.detail.set(uid,'Perfect! Exactly 5.00s');
+      }else{
+        rd.detail.set(
+          uid,
+          `${(difference/1000).toFixed(2)}s ${duration<5000?'too early':'too late'}`
+        );
+      }
+    }
   }
 }
+
 async function play(r:Room,game:string){
-  const rd:Round={game,open:false,armed:false,t0:0,res:new Map(),down:new Map(),last:new Map()};r.round=rd;const emit=(e:string,d?:any)=>io.to(r.code).emit(e,d);
+  const rd:Round={game,open:false,armed:false,t0:0,res:new Map(),down:new Map(),last:new Map(),detail:new Map()};r.round=rd;const emit=(e:string,d?:any)=>io.to(r.code).emit(e,d);
   emit('game:intro',{game});await sleep(2500);
   for(let n=3;n>0;n--){emit('game:countdown',{game,n});await sleep(1000);}
   if(game==='quickdraw'){emit('qd:wait');await sleep(2000+randomInt(4000));rd.t0=Date.now();rd.open=true;emit('qd:go');await sleep(3000);}
   else if(game==='tapfrenzy'){rd.open=true;emit('tf:start',{ms:10000});await sleep(10000);}
   else{rd.open=true;emit('pf:start',{ms:12000,target:5000});await sleep(12000);}
-  rd.open=false;r.round=undefined;return rd.res;
+  rd.open=false;r.round=undefined;return rd;
 }
 async function session(r:Room){
   r.state='playing';r.players.forEach(p=>p.total=0);push(r);const log:any[]=[];
   for(const g of GAMES){
-    const res=await play(r,g);
-    const rows=[...r.players.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,score:res.get(p.id)||0})).sort((a,b)=>b.score-a.score)
-      .map((x,i)=>({...x,rank:i+1,points:POINTS[Math.min(i,POINTS.length-1)]}));
+    const rd=await play(r,g);
+    const rows=[...r.players.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,score:rd.res.get(p.id)||0,detail:rd.detail.get(p.id)||(g==='tapfrenzy'? `${Math.round((rd.res.get(p.id)||0)/10)} taps`: 'No response')})).sort((a,b)=>b.score-a.score)
+         .map((x,i)=>({...x,rank:i+1,points:POINTS[Math.min(i,POINTS.length-1)]}));
     rows.forEach(x=>{r.players.get(x.id)!.total+=x.points;});log.push({g,rows});
     io.to(r.code).emit('game:result',{game:g,results:rows,totals:snap(r).players});await sleep(6000);
   }

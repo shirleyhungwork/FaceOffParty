@@ -257,9 +257,41 @@ function perfectFiveStart(data){
 }
 function gameResult(data){
   clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
-  const rows=data?.results||[],totals=data?.totals||[];
-  show(`<h2>${esc(GAMES[data?.game]||'Round')} results</h2><table>${rows.map(x=>`<tr><td>${Number(x.rank)}. ${esc(x.avatar||'')} ${esc(x.name)}</td><td>${Number(x.score)} (+${Number(x.points)})</td></tr>`).join('')}</table>
-    <h2>Overall standings</h2><table>${totals.slice().sort((a,b)=>b.total-a.total).map(x=>`<tr><td>${esc(x.avatar||'')} ${esc(x.name)}</td><td>${Number(x.total)} pts</td></tr>`).join('')}</table>
+  const rows=data?.results||[];
+  const totals=data?.totals||[];
+  const game=data?.game;
+
+  function performance(x){
+    if(x.detail) return esc(x.detail);
+    if(game==='tapfrenzy'){
+      return `${Math.round(Number(x.score)/10)} taps`;
+    }
+    return 'Calculating result…';
+  }
+
+  show(`<h2>${esc(GAMES[game]||'Round')} results</h2>
+    <table>
+      ${rows.map(x=>`
+        <tr>
+          <td>
+            ${Number(x.rank)}. ${esc(x.avatar||'')} ${esc(x.name)}
+            <div class="muted">${performance(x)}</div>
+          </td>
+          <td>${Number(x.score)} (+${Number(x.points)})</td>
+        </tr>
+      `).join('')}
+    </table>
+
+    <h2>Overall standings</h2>
+    <table>
+      ${totals.slice().sort((a,b)=>b.total-a.total).map(x=>`
+        <tr>
+          <td>${esc(x.avatar||'')} ${esc(x.name)}</td>
+          <td>${Number(x.total)} pts</td>
+        </tr>
+      `).join('')}
+    </table>
+
     <p class="muted">Next round starting soon…</p>`);
 }
 function sessionEnd(data){
