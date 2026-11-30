@@ -66,6 +66,25 @@ const snap=(r:Room)=>({code:r.code,mode:r.mode,max:r.max,hostId:r.hostId,state:r
   players:[...r.players.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,online:p.online,total:p.total}))});
 const push=(r:Room)=>io.to(r.code).emit('room:update',snap(r));
 
+async function expireRoomIfEmpty(r:Room){
+  // Keep the room if at least one player is still connected.
+  if([...r.players.values()].some(p=>p.online))return;
+
+  // Only expire the room if it is still the active room.
+  if(rooms.get(r.code)!==r)return;
+
+  // Remove the room from Render's memory immediately.
+  rooms.delete(r.code);
+
+  // Also delete the room record from PostgreSQL.
+  try{
+    await pool.query('DELETE FROM rooms WHERE code=$1',[r.code]);
+    console.log('Room expired and deleted:',r.code);
+  }catch(e){
+    console.error('Failed to delete expired room from PostgreSQL:',r.code,e);
+  }
+}
+
 io.use((s,next)=>{try{const t:any=jwt.verify(String(s.handshake.auth?.token),SECRET);s.data.uid=t.uid;s.data.name=t.name;next();}catch{next(new Error('unauthorized'));}});
 io.on('connection',s=>{
   const uid:string=s.data.uid;
@@ -82,7 +101,11 @@ io.on('connection',s=>{
   s.on('room:start',(cb?:Function)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid)return cb?.({error:'not_host'});
     if(r.state!=='lobby'||[...r.players.values()].filter(p=>p.online).length<2)return cb?.({error:'need_2_players'});cb?.({ok:true});session(r).catch(console.error);});
   s.on('input',(e:{type:string})=>{const r=rooms.get(s.data.code);if(r?.round)onInput(r,r.round,uid,String(e?.type));});
-  s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){p.online=false;push(r);}});
+  s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){p.online=false;push(r);
+    // Keep the room if anyone else is connected.
+    // Expire it when nobody remains.
+    void expireRoomIfEmpty(r);
+  }});
 });
 
 function onInput(r:Room,rd:Round,uid:string,type:string){
@@ -123,5 +146,4 @@ async function session(r:Room){
     for(const l of log)for(const x of l.rows)await pool.query('INSERT INTO game_results(session_id,user_id,game,score,rank,points) VALUES($1,$2,$3,$4,$5,$6)',[s.rows[0].id,x.id,l.g,x.score,x.rank,x.points]);}
   catch(e){console.error('persist failed',e);}
 }
-setInterval(()=>{for(const [c,r] of rooms)if(r.state==='lobby'&&Date.now()-r.active>3600e3&&![...r.players.values()].some(p=>p.online))rooms.delete(c);},60000);
 migrate().then(() => server.listen(PORT, '0.0.0.0', () => {console.log('FaceOffParty listening on 0.0.0.0:', PORT);})).catch(e => {console.error(e);process.exit(1);});
