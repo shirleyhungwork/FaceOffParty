@@ -1,57 +1,231 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Party Pack — Quick Draw · Tap Frenzy · Perfect Five</title>
+<meta name="theme-color" content="#7c3aed">
+<title>FaceOffParty — Multiplayer Party Games</title>
 <style>
-:root{--bg:#f3efff;--fg:#1b1340;--card:#ffffffd9;--ac:#7c3aed;--ac2:#f43f5e;--ok:#16a34a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0a24;--fg:#f4f0ff;--card:#1d1640d9;--ac:#a78bfa;--ac2:#fb7185;--ok:#4ade80;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0e0a24;--fg:#f4f0ff;--card:#1d1640d9;--ac:#a78bfa;--ac2:#fb7185;--ok:#4ade80;color-scheme:dark}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center}
-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
-#ui{position:relative;z-index:1;width:min(92vw,460px);background:var(--card);backdrop-filter:blur(8px);border-radius:24px;padding:24px;text-align:center;box-shadow:0 10px 40px #0004}
-h1{margin:0 0 4px;font-size:2rem}h2{margin:.2rem 0}p{margin:.4rem 0;opacity:.85}
-button,input{font:inherit;border-radius:14px;border:2px solid var(--ac);padding:12px 16px;margin:4px;background:transparent;color:var(--fg)}
-button{background:var(--ac);color:#fff;font-weight:700;cursor:pointer;touch-action:manipulation}
-.pad{display:flex;align-items:center;justify-content:center;height:220px;border-radius:20px;font-size:1.6rem;font-weight:800;color:#fff;user-select:none;touch-action:manipulation;margin:12px 0}
-table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:6px;border-bottom:1px solid #8884;text-align:left}td:last-child{text-align:right;font-weight:700}
+:root{--bg:#f3efff;--fg:#1b1340;--card:#ffffffdf;--ac:#7c3aed;--ac2:#f43f5e;--ok:#16a34a;--muted:#766c91;color-scheme:light;box-sizing:border-box}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0a24;--fg:#f4f0ff;--card:#1d1640e8;--ac:#a78bfa;--ac2:#fb7185;--ok:#4ade80;--muted:#b8add1;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e0a24;--fg:#f4f0ff;--card:#1d1640e8;--ac:#a78bfa;--ac2:#fb7185;--ok:#4ade80;--muted:#b8add1;color-scheme:dark}
+*{box-sizing:border-box}
+html{min-height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:18px 0 calc(18px + env(safe-area-inset-bottom,0px))}
+canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#ui{position:relative;z-index:1;width:min(92vw,520px);max-height:calc(100vh - 36px);overflow:auto;background:var(--card);backdrop-filter:blur(10px);border:1px solid #ffffff40;border-radius:24px;padding:clamp(18px,4vw,26px);text-align:center;box-shadow:0 10px 40px #0004}
+h1{margin:0 0 5px;font-size:clamp(1.8rem,7vw,2.35rem)}h2{margin:.2rem 0 .55rem}p{margin:.45rem 0;opacity:.88;line-height:1.45}
+button,input,select{font:inherit;border-radius:14px;border:2px solid var(--ac);padding:12px 15px;margin:4px;background:transparent;color:var(--fg);max-width:100%}
+input{width:min(100%,330px)}input::placeholder{color:var(--muted)}
+button{background:var(--ac);color:#fff;font-weight:750;cursor:pointer;touch-action:manipulation}
+button.secondary{background:transparent;color:var(--ac)}
+button.danger{background:var(--ac2);border-color:var(--ac2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.mode{min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:18px;background:#7c3aed12;color:var(--fg)}
+.mode.selected{outline:3px solid var(--ac);background:#7c3aed20}
+.mode .emoji{font-size:2rem}
+.panel{background:#7c3aed0d;border:1px solid #7c3aed30;border-radius:18px;padding:14px;margin:12px 0}
+.code{font-size:clamp(2.4rem,12vw,3.6rem);font-weight:900;letter-spacing:.16em;color:var(--ac);margin:6px 0}
+.muted{color:var(--muted);font-size:.9rem}
+.row{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
+.players{display:grid;gap:8px;margin:12px 0;text-align:left}
+.player{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:13px;background:#7c3aed10}
+.player small{color:var(--muted)}
+.status{display:inline-block;width:9px;height:9px;border-radius:50%;background:#999;margin-right:6px}
+.status.online{background:var(--ok)}
+.pad{display:flex;align-items:center;justify-content:center;min-height:210px;border-radius:20px;font-size:1.6rem;font-weight:850;color:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation;margin:14px 0;padding:16px}
 .big{font-size:3rem}
-</style></head><body>
-<canvas id="c"></canvas><div id="ui"></div>
+table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:8px 6px;border-bottom:1px solid #8884;text-align:left}td:last-child{text-align:right;font-weight:750}
+.qr{width:150px;height:150px;object-fit:contain;background:white;padding:7px;border-radius:12px;margin:8px auto}
+.error{color:var(--ac2);font-weight:650}
+#toast{min-height:1.4em;color:var(--ac2);font-size:.9rem}
+@media(max-width:380px){#ui{width:94vw;padding:16px}.mode-grid{gap:6px}.mode{min-height:96px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><main id="ui" aria-live="polite"></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
 <script>
-const $=s=>document.querySelector(s),ui=$('#ui'),show=h=>ui.innerHTML=h;
-const GAMES=['Quick Draw','Tap Frenzy','Perfect Five'],PTS=[10,7,5,3,2,1],AV=['🦊','🐼','🐸','🦄','🐙','🐯'];
-let names=[],tot=[],gi=0,cur=0,res=[],boost=1;
-// 3D backdrop
-let scene,cam,ren,objs=[];
-try{scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);cam.position.z=9;
-ren=new THREE.WebGLRenderer({canvas:$('#c'),alpha:true,antialias:true});ren.setSize(innerWidth,innerHeight);
-const geo=[new THREE.TorusKnotGeometry(.7,.25,64,12),new THREE.IcosahedronGeometry(.9),new THREE.OctahedronGeometry(.9),new THREE.TorusGeometry(.8,.3,12,32)];
-for(let i=0;i<14;i++){const m=new THREE.Mesh(geo[i%4],new THREE.MeshNormalMaterial());m.position.set((Math.random()-.5)*18,(Math.random()-.5)*11,-Math.random()*6);m.userData.s=.2+Math.random()*.6;scene.add(m);objs.push(m);}
-addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();});
-(function a(){requestAnimationFrame(a);objs.forEach(o=>{o.rotation.x+=.005*o.userData.s*boost;o.rotation.y+=.008*o.userData.s*boost;o.position.y+=Math.sin(Date.now()/1000*o.userData.s+o.id)*.004;});boost+=(1-boost)*.02;ren.render(scene,cam);})();}catch(e){}
-// flow
-function setup(n=3){show(`<div class="big">🎉</div><h1>Party Pack</h1><p>Pass-and-play demo · Quick Draw, Tap Frenzy, Perfect Five</p>
-<p>Players: <button onclick="setup(Math.max(2,${n}-1))">−</button><b> ${n} </b><button onclick="setup(Math.min(6,${n}+1))">+</button></p>
-${Array.from({length:n},(_,i)=>`<input id="n${i}" maxlength="12" placeholder="${AV[i]} Player ${i+1}" style="width:70%">`).join('<br>')}<br><button onclick="start(${n})">Start party</button>`);}
-function start(n){names=Array.from({length:n},(_,i)=>AV[i]+' '+($('#n'+i).value.trim()||'Player '+(i+1)));tot=names.map(()=>0);gi=0;round();}
-function round(){cur=0;res=names.map(()=>0);show(`<h2>Game ${gi+1} of 3</h2><div class="big">${['⚡','👆','🎯'][gi]}</div><h1>${GAMES[gi]}</h1><p>${['Wait for green, then tap as fast as you can. Too early scores 0.','Tap as many times as you can in 8 seconds.','Hold the button and release at exactly 5.00 seconds. The timer hides!'][gi]}</p><button onclick="turn()">Let’s go</button>`);}
-function turn(){if(cur>=names.length)return results();show(`<h2>Pass to</h2><div class="big">${names[cur].split(' ')[0]}</div><h1>${names[cur].split(' ').slice(1).join(' ')}</h1><button onclick="countdown()">I’m ready</button>`);}
-function countdown(){let n=3;const t=()=>{if(!n){return[qd,tf,pf][gi]();}show(`<div class="big">${n}</div>`);n--;setTimeout(t,700);};t();}
-function done(s,msg){res[cur]=s;show(`<h2>${msg}</h2><div class="big">${s}</div><p>points</p>`);cur++;setTimeout(turn,1300);}
-function qd(){let go=0,t0=0,to;show(`<div class="pad" id="p" style="background:var(--ac2)">Wait…</div>`);const p=$('#p');
-to=setTimeout(()=>{go=1;t0=performance.now();p.style.background='var(--ok)';p.textContent='TAP!';},2000+Math.random()*3500);
-p.onpointerdown=()=>{clearTimeout(to);if(!go)return done(0,'Too soon! 💥');const rt=Math.round(performance.now()-t0);done(Math.max(0,1000-rt),rt+' ms ⚡');};}
-function tf(){let n=0,end=performance.now()+8000;show(`<h2 id="tl">8.0s</h2><div class="pad" id="p" style="background:var(--ac)">TAP! <span id="n" style="margin-left:10px">0</span></div>`);
-const p=$('#p');p.onpointerdown=()=>{n++;$('#n').textContent=n;p.style.transform='scale(.96)';setTimeout(()=>p.style.transform='',60);};
-const i=setInterval(()=>{const l=end-performance.now();if(l<=0){clearInterval(i);done(n*10,n+' taps 👆');}else $('#tl').textContent=(l/1000).toFixed(1)+'s';},50);}
-function pf(){let t0=0,iv;show(`<h2>Hold… release at 5.00</h2><div class="pad" id="p" style="background:var(--ac);touch-action:none">HOLD</div><h1 id="t">0.00</h1>`);
-const p=$('#p');p.onpointerdown=e=>{p.setPointerCapture(e.pointerId);t0=performance.now();iv=setInterval(()=>{const s=(performance.now()-t0)/1000;$('#t').textContent=s<1.5?s.toFixed(2):'?.??';},30);};
-p.onpointerup=()=>{if(!t0)return;clearInterval(iv);const d=performance.now()-t0;done(Math.max(0,Math.round(1000-Math.abs(d-5000)/2)),(d/1000).toFixed(2)+'s 🎯');};}
-function results(){const order=res.map((s,i)=>i).sort((a,b)=>res[b]-res[a]);order.forEach((pi,r)=>tot[pi]+=PTS[Math.min(r,5)]);
-show(`<h2>${GAMES[gi]} results</h2><table>${order.map((i,r)=>`<tr><td>${r+1}. ${names[i]}</td><td>${res[i]} (+${PTS[Math.min(r,5)]})</td></tr>`).join('')}</table>
-<h2>Standings</h2><table>${names.map((n,i)=>[n,tot[i]]).sort((a,b)=>b[1]-a[1]).map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table>
-<button onclick="${gi<2?'gi++;round()':'final()'}">${gi<2?'Next game':'Crown the champion'}</button>`);}
-function final(){const w=tot.indexOf(Math.max(...tot));boost=14;show(`<div class="big">👑</div><h2>Champion</h2><h1>${names[w]}</h1><p>${tot[w]} points</p><button onclick="setup(names.length)">Play again</button>`);}
-setup();
-</script></body></html>
+'use strict';
+const $=s=>document.querySelector(s),ui=$('#ui');
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯'};
+const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
+let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
+let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false;
+function show(html){ui.innerHTML=html;ui.scrollTop=0;}
+function toast(message){const el=$('#toast');if(el)el.textContent=message||'';}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function api(url,options={}){
+  const response=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});
+  let data={};try{data=await response.json();}catch{}
+  if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);
+  return data;
+}
+function landing(message=''){
+  if(socket){socket.disconnect();socket=null;}
+  show(`<div class="big">🎉</div><h1>FaceOffParty</h1>
+  <p>Three fast party games. Everyone plays on their own device.</p>
+  <div class="mode-grid">
+    <button class="mode ${selectedMode==='online'?'selected':''}" onclick="chooseMode('online')"><span class="emoji">🌐</span><strong>Online</strong><small>Play from anywhere</small></button>
+    <button class="mode ${selectedMode==='in-person'?'selected':''}" onclick="chooseMode('in-person')"><span class="emoji">🎉</span><strong>In-person</strong><small>Play together in one place</small></button>
+  </div>
+  <div class="panel">
+    <h2>Create a room</h2>
+    <input id="createName" maxlength="16" autocomplete="nickname" placeholder="Your player name">
+    <div><button id="createBtn" onclick="createRoom()">Create room</button></div>
+  </div>
+  <div class="panel">
+    <h2>Join a room</h2>
+    <input id="joinName" maxlength="16" autocomplete="nickname" placeholder="Your player name">
+    <input id="joinCode" maxlength="5" autocapitalize="characters" placeholder="5-character room code" value="${esc(new URLSearchParams(location.search).get('room')||'')}">
+    <div><button onclick="joinRoom()">Join room</button></div>
+  </div>
+  <p id="toast" class="error">${esc(message)}</p>
+  <p class="muted">Online and In-person use the same room-code system.</p>`);
+}
+function chooseMode(mode){selectedMode=mode;landing();}
+function getName(id){return ($('#'+id)?.value||'').trim().slice(0,16);}
+async function guest(name){
+  if(!name)throw new Error('Please enter your player name.');
+  const data=await api('/api/auth/guest',{method:'POST',body:JSON.stringify({name})});
+  token=data.token;uid=data.uid;playerName=data.name;
+  return data;
+}
+function connectSocket(onConnected){
+  if(typeof window.io!=='function')throw new Error('The multiplayer connection library did not load. Please refresh the page.');
+  socket=io({auth:{token},transports:['websocket','polling'],reconnection:true,timeout:10000});
+  socket.on('connect',()=>{toast('Connected');if(onConnected)onConnected();});
+  socket.on('connect_error',err=>{toast('Connection error: '+(err.message||'Unable to connect'));});
+  socket.on('disconnect',reason=>{if(roomSnapshot)toast('Disconnected. Reconnecting…');});
+  socket.on('room:update',room=>{roomSnapshot=room;if(!showingFinal)renderLobby();});
+  socket.on('room:kicked',()=>{roomSnapshot=null;landing('The host removed you from this room.');});
+  socket.on('game:intro',data=>gameIntro(data));
+  socket.on('game:countdown',data=>gameCountdown(data));
+  socket.on('qd:wait',()=>quickDrawWait());
+  socket.on('qd:go',()=>quickDrawGo());
+  socket.on('tf:start',data=>tapFrenzyStart(data));
+  socket.on('pf:start',data=>perfectFiveStart(data));
+  socket.on('game:result',data=>gameResult(data));
+  socket.on('session:end',data=>sessionEnd(data));
+}
+async function createRoom(){
+  const btn=$('#createBtn');if(btn)btn.disabled=true;
+  try{
+    await guest(getName('createName'));
+    const created=await api('/api/rooms',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({mode:selectedMode,maxPlayers:12})});
+    roomCode=created.code;qrData=created.qr;isHost=true;roomSnapshot=null;showingFinal=false;
+    history.replaceState({},'',`/?room=${roomCode}`);
+    show(`<div class="big">🎉</div><h1>Room created</h1><div class="code">${esc(roomCode)}</div><p>Share this code with everyone joining from their own device.</p>
+      ${qrData?`<img class="qr" src="${qrData}" alt="Room QR code">`:''}
+      <p class="muted">Mode: ${selectedMode==='online'?'Online':'In-person'}</p><div id="lobbyArea"><p>Connecting to your room…</p></div><p id="toast"></p>`);
+    // The server automatically attaches the room creator's socket by guest user ID.
+    // room:update will populate the live lobby.
+  }catch(e){landing(e.message);}
+}
+async function joinRoom(){
+  const name=getName('joinName'),code=($('#joinCode')?.value||'').trim().toUpperCase();
+  if(!name){toast('Please enter your player name.');return;}
+  if(!/^[A-HJ-NP-Z2-9]{5}$/.test(code)){toast('Enter a valid 5-character room code.');return;}
+  try{
+    await guest(name);roomCode=code;isHost=false;roomSnapshot=null;showingFinal=false;
+    show(`<div class="big">🚪</div><h1>Joining room</h1><div class="code">${esc(code)}</div><p id="toast">Connecting…</p>`);
+    connectSocket(()=>socket.emit('room:join',code,result=>{
+      if(!result?.ok){landing(roomError(result?.error));return;}
+      roomSnapshot=result.room;renderLobby();
+    }));
+    history.replaceState({},'',`/?room=${code}`);
+  }catch(e){landing(e.message);}
+}
+function roomError(code){
+  return ({not_found:'Room not found. Check the code and try again.',room_full:'This room is full.',in_progress:'This game has already started.',need_2_players:'At least two players are needed to start.',not_host:'Only the host can do that.'})[code]||'Unable to join this room.';
+}
+function renderLobby(){
+  if(!roomSnapshot)return;
+  const r=roomSnapshot,players=r.players||[];
+  const area=$('#lobbyArea');
+  const body=`<div class="panel"><h2>Room ${esc(r.code)}</h2><p>${r.mode==='online'?'🌐 Online':'🎉 In-person'} · ${players.length}/${r.max} players</p>
+    <div class="players">${players.map(p=>`<div class="player"><span>${esc(p.avatar)} ${esc(p.name)} ${p.id===r.hostId?'👑':''}</span><small><span class="status ${p.online?'online':''}"></span>${p.online?'Connected':'Waiting'}</small></div>`).join('')}</div>
+    <p class="muted">${players.length<2?'Waiting for at least one more player…':'Everyone is here? The host can start.'}</p>
+    ${isHost?`<button onclick="startGame()" ${players.length<2?'disabled':''}>Start party</button>`:''}
+    <button class="secondary" onclick="copyRoomCode()">Copy room code</button>
+    <button class="secondary" onclick="leaveRoom()">Leave room</button>
+    </div>`;
+  if(area){area.innerHTML=body;}else{
+    show(`<div class="big">🎉</div><h1>Party lobby</h1>${body}<p id="toast"></p>`);
+  }
+}
+function copyRoomCode(){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(roomCode).then(()=>toast('Room code copied!')).catch(()=>toast('Room code: '+roomCode));else toast('Room code: '+roomCode);}
+function leaveRoom(){if(socket){socket.disconnect();socket=null;}roomSnapshot=null;roomCode='';history.replaceState({},'',location.pathname);landing();}
+function startGame(){
+  if(!socket)return;
+  socket.emit('room:start',result=>{if(!result?.ok)toast(roomError(result?.error));});
+}
+function gameIntro(data){
+  currentGame=data?.game||'';gameLocked=false;clearInterval(gameTimer);clearInterval(holdInterval);
+  const name=GAMES[currentGame]||'Party game';
+  show(`<div class="big">${GAME_ICONS[currentGame]||'🎮'}</div><p>Get ready!</p><h1>${esc(name)}</h1><p>Everyone is playing on their own device.</p><div class="panel">Stay ready. The round is about to begin.</div><p id="toast"></p>`);
+}
+function gameCountdown(data){
+  show(`<div class="big">${Number(data?.n)||'3'}</div><h2>${esc(GAMES[data?.game]||'Get ready')}</h2><p>Get ready to play!</p>`);
+}
+function quickDrawWait(){
+  gameLocked=false;
+  show(`<h2>Quick Draw</h2><p>Wait for green. Tap too early and you score zero.</p><div class="pad" id="gamePad" style="background:var(--ac2)">WAIT…</div><p id="toast">Don't tap yet!</p>`);
+  $('#gamePad').onpointerdown=()=>{if(!gameLocked){gameLocked=true;socket.emit('input',{type:'tap'});$('#gamePad').textContent='Too soon!';}};
+}
+function quickDrawGo(){
+  gameLocked=false;const pad=$('#gamePad');if(!pad)return;
+  pad.style.background='var(--ok)';pad.textContent='TAP NOW!';
+  $('#toast').textContent='Tap as quickly as you can!';
+  pad.onpointerdown=()=>{if(gameLocked)return;gameLocked=true;socket.emit('input',{type:'tap'});pad.textContent='Recorded!';};
+}
+function tapFrenzyStart(data){
+  gameLocked=false;tapCount=0;const duration=Number(data?.ms)||10000;const end=Date.now()+duration;
+  show(`<h2>Tap Frenzy</h2><p>Tap as many times as you can!</p><div class="big" id="tapClock">${(duration/1000).toFixed(1)}s</div><div class="pad" id="gamePad" style="background:var(--ac)">TAP! <span id="tapCount" style="margin-left:12px">0</span></div><p id="toast">Go!</p>`);
+  $('#gamePad').onpointerdown=()=>{if(gameLocked)return;tapCount++;$('#tapCount').textContent=tapCount;socket.emit('input',{type:'tap'});};
+  clearInterval(gameTimer);gameTimer=setInterval(()=>{const left=end-Date.now();if(left<=0){gameLocked=true;clearInterval(gameTimer);$('#tapClock').textContent='0.0s';$('#gamePad').textContent='Time!';}else $('#tapClock').textContent=(left/1000).toFixed(1)+'s';},50);
+}
+function perfectFiveStart(data){
+  gameLocked=false;holdStarted=0;const duration=Number(data?.ms)||12000;const end=Date.now()+duration;
+  show(`<h2>Perfect Five</h2><p>Hold the button, then release at exactly 5.00 seconds. The timer hides after 1.5 seconds!</p><div class="pad" id="gamePad" style="background:var(--ac);touch-action:none">HOLD</div><h1 id="holdTimer">0.00</h1><p id="toast">Press and hold, then release.</p>`);
+  const pad=$('#gamePad');
+  pad.onpointerdown=e=>{if(gameLocked||holdStarted)return;holdStarted=performance.now();pad.setPointerCapture?.(e.pointerId);socket.emit('input',{type:'down'});holdInterval=setInterval(()=>{const t=(performance.now()-holdStarted)/1000;$('#holdTimer').textContent=t<1.5?t.toFixed(2):'?.??';},30);};
+  const release=()=>{if(!holdStarted||gameLocked)return;gameLocked=true;clearInterval(holdInterval);socket.emit('input',{type:'up'});pad.textContent='Released!';$('#holdTimer').textContent='';};
+  pad.onpointerup=release;pad.onpointercancel=release;
+  clearInterval(gameTimer);gameTimer=setInterval(()=>{if(Date.now()>=end){clearInterval(gameTimer);if(!gameLocked){gameLocked=true;$('#gamePad').textContent='Time!';}}},100);
+}
+function gameResult(data){
+  clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
+  const rows=data?.results||[],totals=data?.totals||[];
+  show(`<h2>${esc(GAMES[data?.game]||'Round')} results</h2><table>${rows.map(x=>`<tr><td>${Number(x.rank)}. ${esc(x.avatar||'')} ${esc(x.name)}</td><td>${Number(x.score)} (+${Number(x.points)})</td></tr>`).join('')}</table>
+    <h2>Overall standings</h2><table>${totals.slice().sort((a,b)=>b.total-a.total).map(x=>`<tr><td>${esc(x.avatar||'')} ${esc(x.name)}</td><td>${Number(x.total)} pts</td></tr>`).join('')}</table>
+    <p class="muted">Next round starting soon…</p>`);
+}
+function sessionEnd(data){
+  showingFinal=true;clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
+  const champ=data?.champion||{},totals=data?.totals||[];
+  show(`<div class="big">👑</div><h1>Champion!</h1><h2>${esc(champ.avatar||'🏆')} ${esc(champ.name||'Winner')}</h2><p>Congratulations!</p>
+    <h2>Final standings</h2><table>${totals.slice().sort((a,b)=>b.total-a.total).map(x=>`<tr><td>${esc(x.avatar||'')} ${esc(x.name)}</td><td>${Number(x.total)} pts</td></tr>`).join('')}</table>
+    <p class="muted">The host can start another party from the lobby.</p><button onclick="returnToLobby()">Back to lobby</button>`);
+}
+function returnToLobby(){showingFinal=false;if(roomSnapshot)renderLobby();else landing();}
+function initBackdrop(){
+  try{
+    const canvas=$('#c');const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);cam.position.z=9;
+    const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(innerWidth,innerHeight);
+    const geo=[new THREE.TorusKnotGeometry(.7,.25,64,12),new THREE.IcosahedronGeometry(.9),new THREE.OctahedronGeometry(.9),new THREE.TorusGeometry(.8,.3,12,32)],objs=[];
+    for(let i=0;i<14;i++){const m=new THREE.Mesh(geo[i%4],new THREE.MeshNormalMaterial());m.position.set((Math.random()-.5)*18,(Math.random()-.5)*11,-Math.random()*6);m.userData.s=.2+Math.random()*.6;scene.add(m);objs.push(m);}
+    addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();});
+    (function animate(){requestAnimationFrame(animate);objs.forEach(o=>{o.rotation.x+=.005*o.userData.s;o.rotation.y+=.008*o.userData.s;o.position.y+=Math.sin(Date.now()/1000*o.userData.s+o.id)*.004;});renderer.render(scene,cam);})();
+  }catch(e){console.warn('3D background unavailable',e);}
+}
+initBackdrop();
+const inviteCode=new URLSearchParams(location.search).get('room');
+landing();
+if(inviteCode){$('#joinCode').value=inviteCode.toUpperCase();$('#joinName').focus();}
+</script>
+</body>
+</html>
