@@ -54,6 +54,36 @@ const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect 
 const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
+const IDENTITY_KEY='faceoffparty.identity';
+const ROOM_KEY='faceoffparty.room';
+
+function loadIdentity(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(IDENTITY_KEY)||'null');
+
+    if(saved?.token&&saved?.uid&&saved?.name){
+      token=saved.token;
+      uid=saved.uid;
+      playerName=saved.name;
+    }
+  }catch(e){
+    console.warn('Could not restore player identity',e);
+  }
+}
+
+function saveIdentity(){
+  localStorage.setItem(IDENTITY_KEY,JSON.stringify({
+    token,uid,name:playerName
+  }));
+}
+
+function saveRoomCode(code){
+  localStorage.setItem(ROOM_KEY,code);
+}
+
+function clearSavedRoom(){
+  localStorage.removeItem(ROOM_KEY);
+}
 let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false;
 function show(html){ui.innerHTML=html;ui.scrollTop=0;}
 function toast(message){const el=$('#toast');if(el)el.textContent=message||'';}
@@ -90,8 +120,23 @@ function chooseMode(mode){selectedMode=mode;landing();}
 function getName(id){return ($('#'+id)?.value||'').trim().slice(0,16);}
 async function guest(name){
   if(!name)throw new Error('Please enter your player name.');
-  const data=await api('/api/auth/guest',{method:'POST',body:JSON.stringify({name})});
-  token=data.token;uid=data.uid;playerName=data.name;
+
+  // Reuse the existing identity if the name is unchanged.
+  if(token&&uid&&playerName===name){
+    return {token,uid,name:playerName};
+  }
+
+  const data=await api('/api/auth/guest',{
+    method:'POST',
+    body:JSON.stringify({name})
+  });
+
+  token=data.token;
+  uid=data.uid;
+  playerName=data.name;
+
+  saveIdentity();
+
   return data;
 }
 function connectSocket(onConnected){
@@ -100,8 +145,8 @@ function connectSocket(onConnected){
   socket.on('connect',()=>{toast('Connected');if(onConnected)onConnected();});
   socket.on('connect_error',err=>{toast('Connection error: '+(err.message||'Unable to connect'));});
   socket.on('disconnect',reason=>{if(roomSnapshot)toast('Disconnected. Reconnecting…');});
-  socket.on('room:update',room=>{roomSnapshot=room;if(!showingFinal)renderLobby();});
-  socket.on('room:kicked',()=>{roomSnapshot=null;landing('The host removed you from this room.');});
+  socket.on('room:update',room=>{roomSnapshot=room;roomCode=room.code;isHost=room.hostId===uid;saveRoomCode(room.code);if(!showingFinal)renderLobby();});
+  socket.on('room:kicked',()=>{clearSavedRoom();roomSnapshot=null;roomCode='';landing('The host removed you from this room.');});
   socket.on('game:intro',data=>gameIntro(data));
   socket.on('game:countdown',data=>gameCountdown(data));
   socket.on('qd:wait',()=>quickDrawWait());
@@ -116,7 +161,7 @@ async function createRoom(){
   try{
     await guest(getName('createName'));
     const created=await api('/api/rooms',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({mode:selectedMode,maxPlayers:12})});
-    roomCode=created.code;qrData=created.qr;isHost=true;roomSnapshot=null;showingFinal=false;
+	roomCode=created.code;saveRoomCode(roomCode);qrData=created.qr;isHost=true;roomSnapshot=null;showingFinal=false;
     history.replaceState({},'',`/?room=${roomCode}`);
     show(`<div class="big">🎉</div><h1>Room created</h1><div class="code">${esc(roomCode)}</div><p>Share this code with everyone joining from their own device.</p>
       ${qrData?`<img class="qr" src="${qrData}" alt="Room QR code">`:''}
@@ -132,7 +177,7 @@ async function joinRoom(){
   if(!name){toast('Please enter your player name.');return;}
   if(!/^[A-HJ-NP-Z2-9]{5}$/.test(code)){toast('Enter a valid 5-character room code.');return;}
   try{
-    await guest(name);roomCode=code;isHost=false;roomSnapshot=null;showingFinal=false;
+    await guest(name);roomCode=code;saveRoomCode(roomCode);isHost=false;roomSnapshot=null;showingFinal=false;
     show(`<div class="big">🚪</div><h1>Joining room</h1><div class="code">${esc(code)}</div><p id="toast">Connecting…</p>`);
     connectSocket(()=>socket.emit('room:join',code,result=>{
       if(!result?.ok){landing(roomError(result?.error));return;}
@@ -160,7 +205,18 @@ function renderLobby(){
   }
 }
 function copyRoomCode(){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(roomCode).then(()=>toast('Room code copied!')).catch(()=>toast('Room code: '+roomCode));else toast('Room code: '+roomCode);}
-function leaveRoom(){if(socket){socket.disconnect();socket=null;}roomSnapshot=null;roomCode='';history.replaceState({},'',location.pathname);landing();}
+function leaveRoom(){
+  clearSavedRoom();
+  if(socket){
+    socket.disconnect();
+    socket=null;
+  }
+  roomSnapshot=null;
+  roomCode='';
+  isHost=false;
+  history.replaceState({},'',location.pathname);
+  landing();
+}
 function startGame(){
   if(!socket)return;
   socket.emit('room:start',result=>{if(!result?.ok)toast(roomError(result?.error));});
@@ -224,10 +280,50 @@ function initBackdrop(){
     (function animate(){requestAnimationFrame(animate);objs.forEach(o=>{o.rotation.x+=.005*o.userData.s;o.rotation.y+=.008*o.userData.s;o.position.y+=Math.sin(Date.now()/1000*o.userData.s+o.id)*.004;});renderer.render(scene,cam);})();
   }catch(e){console.warn('3D background unavailable',e);}
 }
+
 initBackdrop();
+loadIdentity();
 const inviteCode=new URLSearchParams(location.search).get('room');
+const savedRoom=localStorage.getItem(ROOM_KEY);
 landing();
-if(inviteCode){$('#joinCode').value=inviteCode.toUpperCase();$('#joinName').focus();}
+if(token&&uid&&playerName&&savedRoom){
+
+  roomCode=savedRoom.toUpperCase();
+  showingFinal=false;
+
+  show(`
+    <div class="big">🔄</div>
+    <h1>Rejoining room</h1>
+    <div class="code">${esc(roomCode)}</div>
+    <p>Restoring your player identity...</p>
+    <div id="lobbyArea"><p>Connecting...</p></div>
+    <p id="toast"></p>
+  `);
+
+  connectSocket(()=>{
+    socket.emit('room:join',roomCode,result=>{
+
+      if(!result?.ok){
+        clearSavedRoom();
+        roomSnapshot=null;
+        roomCode='';
+        landing(roomError(result?.error));
+        return;
+      }
+
+      roomSnapshot=result.room;
+      isHost=result.room.hostId===uid;
+      renderLobby();
+    });
+  });
+
+}else if(inviteCode){
+
+  $('#joinCode').value=inviteCode.toUpperCase();
+  $('#joinName').value=playerName||'';
+  $('#joinName').focus();
+
+}
 </script>
 </body>
 </html>

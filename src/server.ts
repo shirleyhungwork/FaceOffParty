@@ -13,7 +13,7 @@ const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAMES=['quickdraw','tapfrenzy','
 const POINTS=[10,7,5,3,2,1];
 type P={id:string;name:string;avatar:string;sock?:string;online:boolean;total:number};
 type Round={game:string;open:boolean;armed:boolean;t0:number;res:Map<string,number>;down:Map<string,number>;last:Map<string,number>};
-type Room={code:string;hostId:string;mode:string;max:number;state:'lobby'|'playing';players:Map<string,P>;round?:Round;active:number};
+type Room={code:string;hostId:string;mode:string;max:number;state:'lobby'|'playing';players:Map<string,P>;round?:Round;active:number;expiryTimer?:ReturnType<typeof setTimeout>;};
 const rooms=new Map<string,Room>();
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 
@@ -69,7 +69,6 @@ const push=(r:Room)=>io.to(r.code).emit('room:update',snap(r));
 async function expireRoomIfEmpty(r:Room){
   // Keep the room if at least one player is still connected.
   if([...r.players.values()].some(p=>p.online))return;
-
   // Only expire the room if it is still the active room.
   if(rooms.get(r.code)!==r)return;
 
@@ -81,14 +80,23 @@ async function expireRoomIfEmpty(r:Room){
     await pool.query('DELETE FROM rooms WHERE code=$1',[r.code]);
     console.log('Room expired and deleted:',r.code);
   }catch(e){
-    console.error('Failed to delete expired room from PostgreSQL:',r.code,e);
+    console.error('Failed to delete expired room:',r.code,e);
   }
+}
+
+function scheduleRoomExpiry(r:Room){
+  if(r.expiryTimer)clearTimeout(r.expiryTimer);
+
+  r.expiryTimer=setTimeout(()=>{
+    r.expiryTimer=undefined;
+    void expireRoomIfEmpty(r);
+  },30000);
 }
 
 io.use((s,next)=>{try{const t:any=jwt.verify(String(s.handshake.auth?.token),SECRET);s.data.uid=t.uid;s.data.name=t.name;next();}catch{next(new Error('unauthorized'));}});
 io.on('connection',s=>{
   const uid:string=s.data.uid;
-  const attach=(r:Room,p:P)=>{p.sock=s.id;p.online=true;s.data.code=r.code;r.active=Date.now();s.join(r.code);push(r);};
+  const attach=(r:Room,p:P)=>{if(r.expiryTimer){clearTimeout(r.expiryTimer);r.expiryTimer=undefined;}p.sock=s.id;p.online=true;s.data.code=r.code;r.active=Date.now();s.join(r.code);push(r);};
   for(const r of rooms.values()){const p=r.players.get(uid);if(p){attach(r,p);break;}}   // reconnection
   s.on('room:join',(code:string,cb?:Function)=>{
     const r=rooms.get(String(code||'').toUpperCase());if(!r)return cb?.({error:'not_found'});
@@ -102,6 +110,7 @@ io.on('connection',s=>{
     if(r.state!=='lobby'||[...r.players.values()].filter(p=>p.online).length<2)return cb?.({error:'need_2_players'});cb?.({ok:true});session(r).catch(console.error);});
   s.on('input',(e:{type:string})=>{const r=rooms.get(s.data.code);if(r?.round)onInput(r,r.round,uid,String(e?.type));});
   s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){p.online=false;push(r);
+  s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){p.online=false;push(r);if(![...r.players.values()].some(x=>x.online)){scheduleRoomExpiry(r);}}});
     // Keep the room if anyone else is connected.
     // Expire it when nobody remains.
     void expireRoomIfEmpty(r);
