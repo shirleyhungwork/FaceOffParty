@@ -9,11 +9,12 @@ const PUBLIC_URL=process.env.PUBLIC_URL||`http://localhost:${PORT}`;
 if(SECRET.length<16){console.error('JWT_SECRET must be at least 16 characters');process.exit(1);}
 const pool=new Pool({connectionString:process.env.DATABASE_URL, ssl:{rejectUnauthorized: false}});
 const AVATARS=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
-const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAMES=['quickdraw','tapfrenzy','perfectfive'];
+const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAMES=['quickdraw','tapfrenzy','perfectfive','tab7'], TAB7_TURN_MS=5000;
 const POINTS=[10,7,5,3,2,1];
 type P={id:string;name:string;avatar:string;sock?:string;online:boolean;total:number};
 type Round={game:string;open:boolean;armed:boolean;t0:number;res:Map<string,number>;down:Map<string,number>;last:Map<string,number>;detail:Map<string,string>;};
-type Room={code:string;hostId:string;mode:string;max:number;state:'lobby'|'playing';players:Map<string,P>;round?:Round;active:number;expiryTimer?:ReturnType<typeof setTimeout>;};
+type Tab7State={active:string[];eliminated:string[];eliminationInfo:Map<string,{round:number;reason:string}>;number:number;round:number;turnId:number;currentPlayerId:string;turnEndsAt:number;timer?:ReturnType<typeof setTimeout>;paused:boolean;finished:boolean;resolve:(rows:any[])=>void;};
+type Room={code:string;hostId:string;mode:string;max:number;state:'lobby'|'playing';players:Map<string,P>;round?:Round;tab7?:Tab7State;active:number;expiryTimer?:ReturnType<typeof setTimeout>;};
 const rooms=new Map<string,Room>();
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 
@@ -66,6 +67,244 @@ const snap=(r:Room)=>({code:r.code,mode:r.mode,max:r.max,hostId:r.hostId,state:r
   players:[...r.players.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,online:p.online,total:p.total}))});
 const push=(r:Room)=>io.to(r.code).emit('room:update',snap(r));
 
+
+function tab7Snapshot(r:Room){
+  const s=r.tab7!;
+  return {
+    number:s.number,
+    round:s.round,
+    turnId:s.turnId,
+    activePlayerId:s.currentPlayerId,
+    turnEndsAt:s.turnEndsAt,
+    serverNow:Date.now(),
+    players:[...r.players.values()].map(p=>({
+      id:p.id,
+      name:p.name,
+      avatar:p.avatar,
+      online:p.online,
+      active:s.active.includes(p.id),
+      eliminated:s.eliminated.includes(p.id)
+    }))
+  };
+}
+
+function pushTab7(r:Room){
+  if(r.tab7)io.to(r.code).emit('tab7:update',tab7Snapshot(r));
+}
+
+function startTab7Turn(r:Room){
+  const s=r.tab7;
+  if(!s||s.finished||s.paused)return;
+
+  if(s.active.length<=1){
+    finishTab7(r);
+    return;
+  }
+
+  if(!s.currentPlayerId||!s.active.includes(s.currentPlayerId)){
+    s.currentPlayerId=s.active[0];
+  }
+
+  if(s.timer)clearTimeout(s.timer);
+
+  s.turnId++;
+  const thisTurn=s.turnId;
+  const thisPlayer=s.currentPlayerId;
+
+  s.turnEndsAt=Date.now()+TAB7_TURN_MS;
+
+  s.timer=setTimeout(()=>{
+    if(
+      r.tab7===s&&
+      !s.finished&&
+      !s.paused&&
+      s.turnId===thisTurn&&
+      s.currentPlayerId===thisPlayer
+    ){
+      eliminateTab7(r,thisPlayer,'time ran out');
+    }
+  },TAB7_TURN_MS);
+
+  pushTab7(r);
+}
+
+function finishTab7(r:Room){
+  const s=r.tab7;
+  if(!s||s.finished)return;
+
+  s.finished=true;
+  if(s.timer)clearTimeout(s.timer);
+
+  const winnerId=s.active[0];
+  const order=[
+    ...(winnerId?[winnerId]:[]),
+    ...s.eliminated.slice().reverse()
+  ];
+
+  const rows=order.map((id,i)=>{
+    const p=r.players.get(id);
+    if(!p)return null;
+
+    const info=s.eliminationInfo.get(id);
+
+    return {
+      id:p.id,
+      name:p.name,
+      avatar:p.avatar,
+      score:order.length-i,
+      rank:i+1,
+      points:POINTS[Math.min(i,POINTS.length-1)],
+      detail:i===0
+        ? 'Tab 7 champion'
+        : `Eliminated in round ${info?.round??'?'} · ${info?.reason??'foul'}`
+    };
+  }).filter(Boolean) as any[];
+
+  const resolve=s.resolve;
+  r.tab7=undefined;
+  resolve(rows);
+}
+
+function eliminateTab7(r:Room,playerId:string,reason:string){
+  const s=r.tab7;
+
+  if(!s||s.finished||s.paused||!s.active.includes(playerId))return;
+
+  if(s.timer)clearTimeout(s.timer);
+
+  const failedNumber=s.number;
+  const eliminatedRound=s.round;
+  const player=r.players.get(playerId);
+
+  s.paused=true;
+  s.eliminated.push(playerId);
+  s.eliminationInfo.set(playerId,{
+    round:eliminatedRound,
+    reason
+  });
+
+  s.active=s.active.filter(id=>id!==playerId);
+
+  // Every elimination begins a new counting round.
+  s.number=1;
+  s.round++;
+  s.turnId++;
+  s.currentPlayerId='';
+  s.turnEndsAt=0;
+
+  io.to(r.code).emit('tab7:event',{
+    type:'foul',
+    playerId,
+    name:player?.name||'Player',
+    reason,
+    number:failedNumber,
+    round:eliminatedRound
+  });
+
+  pushTab7(r);
+
+  if(s.active.length<=1){
+    setTimeout(()=>finishTab7(r),1300);
+    return;
+  }
+
+  // Give everyone a moment to see the elimination.
+  setTimeout(()=>{
+    if(r.tab7!==s||s.finished)return;
+
+    s.paused=false;
+    s.currentPlayerId=s.active[0];
+    startTab7Turn(r);
+  },1300);
+}
+
+function onTab7Input(
+  r:Room,
+  uid:string,
+  input:{type:string;turnId?:number}
+){
+  const s=r.tab7;
+  if(!s||s.finished||s.paused)return;
+
+  // Ignore duplicate or delayed messages from previous turns.
+  if(Number(input?.turnId)!==s.turnId)return;
+
+  if(!s.active.includes(uid))return;
+
+  // An active player acting out of turn is eliminated.
+  if(uid!==s.currentPlayerId){
+    eliminateTab7(r,uid,'out of turn');
+    return;
+  }
+
+  const mustClap=
+    s.number%7===0||
+    String(s.number).includes('7');
+
+  const correct=mustClap
+    ? input.type==='tab7:clap'
+    : input.type==='tab7:call';
+
+  if(!correct){
+    eliminateTab7(r,uid,'wrong button');
+    return;
+  }
+
+  const calledNumber=s.number;
+  const player=r.players.get(uid);
+
+  io.to(r.code).emit('tab7:event',{
+    type:'correct',
+    playerId:uid,
+    name:player?.name||'Player',
+    number:calledNumber,
+    action:mustClap?'clap':'call'
+  });
+
+  if(s.timer)clearTimeout(s.timer);
+
+  s.number++;
+
+  const currentIndex=s.active.indexOf(uid);
+  s.currentPlayerId=s.active[
+    (currentIndex+1)%s.active.length
+  ];
+
+  startTab7Turn(r);
+}
+
+async function playTab7(r:Room):Promise<any[]>{
+  io.to(r.code).emit('game:intro',{game:'tab7'});
+  await sleep(2500);
+
+  for(let n=3;n>0;n--){
+    io.to(r.code).emit('game:countdown',{game:'tab7',n});
+    await sleep(1000);
+  }
+
+  const participants=[...r.players.values()].map(p=>p.id);
+
+  return await new Promise<any[]>(resolve=>{
+    const s:Tab7State={
+      active:participants,
+      eliminated:[],
+      eliminationInfo:new Map(),
+      number:1,
+      round:1,
+      turnId:0,
+      currentPlayerId:participants[0]||'',
+      turnEndsAt:0,
+      paused:false,
+      finished:false,
+      resolve
+    };
+
+    r.tab7=s;
+    startTab7Turn(r);
+  });
+}
+
+
 async function expireRoomIfEmpty(r:Room){
   // Keep the room if at least one player is still connected.
   if([...r.players.values()].some(p=>p.online))return;
@@ -108,7 +347,8 @@ io.on('connection',s=>{
     const p=r.players.get(id);if(!p)return;if(p.sock)io.sockets.sockets.get(p.sock)?.leave(r.code),io.to(p.sock).emit('room:kicked');r.players.delete(id);push(r);});
   s.on('room:start',(cb?:Function)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid)return cb?.({error:'not_host'});
     if(r.state!=='lobby'||[...r.players.values()].filter(p=>p.online).length<2)return cb?.({error:'need_2_players'});cb?.({ok:true});session(r).catch(console.error);});
-  s.on('input',(e:{type:string})=>{const r=rooms.get(s.data.code);if(r?.round)onInput(r,r.round,uid,String(e?.type));});
+  s.on('input',(e:{type:string;turnId?:number})=>{const r=rooms.get(s.data.code);if(!r)return;if(r.tab7){onTab7Input(r,uid,e);return;}if(r.round){onInput(r,r.round,uid,String(e?.type));}});
+
   s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){
     p.online=false;
     p.sock=undefined;
@@ -182,8 +422,18 @@ async function play(r:Room,game:string){
 }
 async function session(r:Room){
   r.state='playing';r.players.forEach(p=>p.total=0);push(r);const log:any[]=[];
+  
   for(const g of GAMES){
+    if(g==='tab7'){
+      const rows=await playTab7(r);
+      rows.forEach(x=>{const p=r.players.get(x.id);if(p)p.total+=x.points;});
+      log.push({g,rows});
+      io.to(r.code).emit('game:result',{game:g,results:rows,totals:snap(r).players});
+      await sleep(6000);
+      continue;
+   }
     const rd=await play(r,g);
+
     const rows=[...r.players.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,score:rd.res.get(p.id)||0,detail:rd.detail.get(p.id)||(g==='tapfrenzy'? `${Math.round((rd.res.get(p.id)||0)/10)} taps`: 'No response')})).sort((a,b)=>b.score-a.score)
          .map((x,i)=>({...x,rank:i+1,points:POINTS[Math.min(i,POINTS.length-1)]}));
     rows.forEach(x=>{r.players.get(x.id)!.total+=x.points;});log.push({g,rows});

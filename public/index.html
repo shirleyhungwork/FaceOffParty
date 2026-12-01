@@ -41,6 +41,25 @@ table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:8px 6px;borde
 .error{color:var(--ac2);font-weight:650}
 #toast{min-height:1.4em;color:var(--ac2);font-size:.9rem}
 @media(max-width:380px){#ui{width:94vw;padding:16px}.mode-grid{gap:6px}.mode{min-height:96px}}
+
+.tab7-count{font-size:clamp(4rem,18vw,6rem);font-weight:950;line-height:1.1;color:var(--ac);margin:12px 0;}
+.tab7-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0;}
+.tab7-tile{aspect-ratio:1;width:100%;max-width:120px;margin:auto;border:2px solid #8885;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px;overflow:hidden;background:#7c3aed10;transition:transform .2s,border-color .2s;}
+.tab7-avatar{font-size:clamp(1.5rem,6vw,2.2rem);}
+.tab7-name{font-size:clamp(.68rem,2.5vw,.85rem);font-weight:800;overflow-wrap:anywhere;}
+.tab7-tile.turn{border:4px solid var(--ok);box-shadow:0 0 0 5px #16a34a25;transform:scale(1.06);}
+.tab7-tile.eliminated{opacity:.35;filter:grayscale(1);border-color:var(--ac2);}
+.tab7-tile.foul{animation:tab7Foul .65s ease;}
+
+@keyframes tab7Foul{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+
+.tab7-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0;}
+.tab7-actions button{min-height:76px;font-size:clamp(.85rem,3.5vw,1.1rem);margin:0;}
+.tab7-actions .clap{background:var(--ok);border-color:var(--ok);}
+.tab7-notice{min-height:44px;padding:10px;border-radius:12px;background:#7c3aed12;font-weight:750;}
+
+@media(max-width:380px){.tab7-grid{gap:7px}.tab7-tile{padding:5px}}
+
 </style>
 </head>
 <body>
@@ -50,8 +69,8 @@ table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:8px 6px;borde
 <script>
 'use strict';
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -85,6 +104,7 @@ function clearSavedRoom(){
   localStorage.removeItem(ROOM_KEY);
 }
 let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false;
+let tab7State=null,tab7ClockTimer=null,tab7ClockOffset=0,tab7Notice='',tab7LastFoulId='',tab7SubmittedTurnId=null,tab7NoticeTimer=null,tab7AudioContext=null;
 function show(html){ui.innerHTML=html;ui.scrollTop=0;}
 function toast(message){const el=$('#toast');if(el)el.textContent=message||'';}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -97,7 +117,7 @@ async function api(url,options={}){
 function landing(message=''){
   if(socket){socket.disconnect();socket=null;}
   show(`<div class="big">🎉</div><h1>FaceOffParty</h1>
-  <p>Three fast party games. Everyone plays on their own device.</p>
+  <p>Four fast party games. Everyone plays on their own device.</p>
   <div class="mode-grid">
     <button class="mode ${selectedMode==='online'?'selected':''}" onclick="chooseMode('online')"><span class="emoji">🌐</span><strong>Online</strong><small>Play from anywhere</small></button>
     <button class="mode ${selectedMode==='in-person'?'selected':''}" onclick="chooseMode('in-person')"><span class="emoji">🎉</span><strong>In-person</strong><small>Play together in one place</small></button>
@@ -153,6 +173,8 @@ function connectSocket(onConnected){
   socket.on('qd:go',()=>quickDrawGo());
   socket.on('tf:start',data=>tapFrenzyStart(data));
   socket.on('pf:start',data=>perfectFiveStart(data));
+  socket.on('tab7:update',data=>tab7Update(data));
+  socket.on('tab7:event',data=>tab7Event(data));
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
 }
@@ -222,6 +244,9 @@ function startGame(){
   socket.emit('room:start',result=>{if(!result?.ok)toast(roomError(result?.error));});
 }
 function gameIntro(data){
+  clearInterval(tab7ClockTimer);
+  tab7State=null;
+  tab7SubmittedTurnId=null;
   currentGame=data?.game||'';gameLocked=false;clearInterval(gameTimer);clearInterval(holdInterval);
   const name=GAMES[currentGame]||'Party game';
   show(`<div class="big">${GAME_ICONS[currentGame]||'🎮'}</div><p>Get ready!</p><h1>${esc(name)}</h1><p>Everyone is playing on their own device.</p><div class="panel">Stay ready. The round is about to begin.</div><p id="toast"></p>`);
@@ -278,7 +303,197 @@ function perfectFiveStart(data){
   pad.onpointerup=release;pad.onpointercancel=release;
   clearInterval(gameTimer);gameTimer=setInterval(()=>{if(Date.now()>=end){clearInterval(gameTimer);if(!gameLocked){gameLocked=true;$('#gamePad').textContent='Time!';}}},100);
 }
+
+function tab7Update(data){
+  tab7State=data;
+  tab7ClockOffset=(Number(data.serverNow)||Date.now())-Date.now();
+
+  if(tab7SubmittedTurnId!==data.turnId){
+    tab7SubmittedTurnId=null;
+  }
+
+  renderTab7();
+}
+
+function tab7Sound(kind){
+  try{
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass)return;
+
+    if(!tab7AudioContext){
+      tab7AudioContext=new AudioContextClass();
+    }
+
+    if(tab7AudioContext.state==='suspended'){
+      tab7AudioContext.resume();
+    }
+
+    const ctx=tab7AudioContext;
+    const oscillator=ctx.createOscillator();
+    const gain=ctx.createGain();
+    const foul=kind==='foul';
+
+    oscillator.type='sine';
+    oscillator.frequency.value=foul?150:660;
+
+    gain.gain.setValueAtTime(.0001,ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+.02);
+    gain.gain.exponentialRampToValueAtTime(
+      .0001,
+      ctx.currentTime+(foul?.35:.18)
+    );
+
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
+    oscillator.start();
+    oscillator.stop(ctx.currentTime+(foul?.35:.18));
+  }catch(e){
+    console.warn('Tab 7 audio unavailable',e);
+  }
+}
+
+function tab7Event(data){
+  if(data?.type==='correct'){
+    tab7Notice=`✓ ${data.name} correctly ${
+      data.action==='clap'?'CLAPPED':'called '+data.number
+    }`;
+
+    tab7Sound('correct');
+  }
+
+  if(data?.type==='foul'){
+    tab7LastFoulId=data.playerId;
+    tab7Notice=`FOUL! ${data.name} eliminated — ${data.reason}`;
+
+    tab7Sound('foul');
+  }
+
+  const notice=$('#tab7Notice');
+  if(notice)notice.textContent=tab7Notice;
+
+  clearTimeout(tab7NoticeTimer);
+  tab7NoticeTimer=setTimeout(()=>{
+    tab7Notice='';
+    tab7LastFoulId='';
+
+    const el=$('#tab7Notice');
+    if(el)el.textContent='';
+  },1600);
+}
+
+function renderTab7(){
+  const s=tab7State;
+  if(!s)return;
+
+  const players=s.players||[];
+  const current=players.find(p=>p.id===s.activePlayerId);
+  const myTurn=s.activePlayerId===uid;
+  const submitted=tab7SubmittedTurnId===s.turnId;
+
+  show(`
+    <h2>👏 Tab 7</h2>
+    <p class="muted">Count in order. Remember: multiples of 7 or numbers containing 7 require CLAP!</p>
+
+    <div class="panel">
+      <div class="muted">Round ${Number(s.round)||1}</div>
+      <div class="tab7-count">${Number(s.number)||1}</div>
+      <div class="muted">CURRENT NUMBER</div>
+    </div>
+
+    <h2>
+      ${myTurn?'🎯 YOUR TURN!':
+        current?`${esc(current.avatar)} ${esc(current.name)}'s turn`:
+        'Round restarting…'}
+    </h2>
+
+    <div class="big" id="tab7Clock">
+      ${s.activePlayerId?'5.0s':'—'}
+    </div>
+    <p class="muted">Time remaining</p>
+
+    <div class="tab7-grid">
+      ${players.map(p=>`
+        <div class="tab7-tile
+          ${p.id===s.activePlayerId?'turn':''}
+          ${p.eliminated?'eliminated':''}
+          ${p.id===tab7LastFoulId?'foul':''}">
+          <span class="tab7-avatar">${esc(p.avatar||'')}</span>
+          <span class="tab7-name">${esc(p.name)}</span>
+          <small class="muted">
+            ${p.eliminated?'ELIMINATED':
+              p.id===s.activePlayerId?'YOUR TURN':
+              p.online?'IN GAME':'OFFLINE'}
+          </small>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="tab7-notice" id="tab7Notice">
+      ${esc(tab7Notice)}
+    </div>
+
+    <div class="tab7-actions">
+      <button id="tab7Call"
+        onclick="tab7Action('call')"
+        ${!myTurn||submitted?'disabled':''}>
+        CALL NUMBER
+      </button>
+
+      <button id="tab7Clap"
+        class="clap"
+        onclick="tab7Action('clap')"
+        ${!myTurn||submitted?'disabled':''}>
+        👏 CLAP
+      </button>
+    </div>
+
+    <p class="muted">
+      Eliminated players cannot rejoin this game.
+    </p>
+  `);
+
+  clearInterval(tab7ClockTimer);
+
+  tab7ClockTimer=setInterval(()=>{
+    const el=$('#tab7Clock');
+    if(!el||!tab7State)return;
+
+    if(!tab7State.activePlayerId){
+      el.textContent='—';
+      return;
+    }
+
+    const left=Math.max(
+      0,
+      tab7State.turnEndsAt-(Date.now()+tab7ClockOffset)
+    );
+
+    el.textContent=(left/1000).toFixed(1)+'s';
+  },100);
+}
+
+function tab7Action(action){
+  const s=tab7State;
+
+  if(!socket||!s)return;
+  if(s.activePlayerId!==uid)return;
+  if(tab7SubmittedTurnId===s.turnId)return;
+
+  tab7SubmittedTurnId=s.turnId;
+
+  const call=$('#tab7Call');
+  const clap=$('#tab7Clap');
+
+  if(call)call.disabled=true;
+  if(clap)clap.disabled=true;
+
+  socket.emit('input',{
+    type:action==='call'?'tab7:call':'tab7:clap',
+    turnId:s.turnId
+  });
+}
 function gameResult(data){
+  clearInterval(tab7ClockTimer);
   clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
   const rows=data?.results||[];
   const totals=data?.totals||[];
@@ -300,7 +515,10 @@ function gameResult(data){
             ${Number(x.rank)}. ${esc(x.avatar||'')} ${esc(x.name)}
             <div class="muted">${performance(x)}</div>
           </td>
-          <td>${Number(x.score)} (+${Number(x.points)})</td>
+          <td>${game==='tab7'
+		  ? `#${Number(x.rank)} · +${Number(x.points)} pts`
+		  : `${Number(x.score)} (+${Number(x.points)})`
+		}</td>
         </tr>
       `).join('')}
     </table>
@@ -318,6 +536,7 @@ function gameResult(data){
     <p class="muted">Next round starting soon…</p>`);
 }
 function sessionEnd(data){
+  clearInterval(tab7ClockTimer);
   showingFinal=true;clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
   const champ=data?.champion||{},totals=data?.totals||[];
   show(`<div class="big">👑</div><h1>Champion!</h1><h2>${esc(champ.avatar||'🏆')} ${esc(champ.name||'Winner')}</h2><p>Congratulations!</p>
