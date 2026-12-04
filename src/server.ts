@@ -13,7 +13,7 @@ const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', GAMES=['quickdraw','tapfrenzy','
 const POINTS=[10,7,5,3,2,1];
 type P={id:string;name:string;avatar:string;sock?:string;online:boolean;total:number};
 type Round={game:string;open:boolean;armed:boolean;t0:number;res:Map<string,number>;down:Map<string,number>;last:Map<string,number>;detail:Map<string,string>;};
-type Tab7State={active:string[];eliminated:string[];eliminationInfo:Map<string,{round:number;reason:string}>;number:number;round:number;turnId:number;currentPlayerId:string;turnEndsAt:number;timer?:ReturnType<typeof setTimeout>;paused:boolean;finished:boolean;resolve:(rows:any[])=>void;};
+type Tab7State={active:string[];eliminated:string[];eliminationInfo:Map<string,{round:number;reason:string;number:number}>;number:number;round:number;turnId:number;currentPlayerId:string;turnEndsAt:number;timer?:ReturnType<typeof setTimeout>;paused:boolean;finished:boolean;resolve:(rows:any[])=>void;};
 type Room={code:string;hostId:string;mode:string;max:number;state:'lobby'|'playing';players:Map<string,P>;round?:Round;tab7?:Tab7State;active:number;expiryTimer?:ReturnType<typeof setTimeout>;};
 const rooms=new Map<string,Room>();
 const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
@@ -154,6 +154,7 @@ function finishTab7(r:Room){
       score:order.length-i,
       rank:i+1,
       points:POINTS[Math.min(i,POINTS.length-1)],
+	  number:info?.number??null,
       detail:i===0
         ? 'Tab 7 champion'
         : `Eliminated in round ${info?.round??'?'} · ${info?.reason??'foul'}`
@@ -178,10 +179,7 @@ function eliminateTab7(r:Room,playerId:string,reason:string){
 
   s.paused=true;
   s.eliminated.push(playerId);
-  s.eliminationInfo.set(playerId,{
-    round:eliminatedRound,
-    reason
-  });
+  s.eliminationInfo.set(playerId,{round:eliminatedRound,reason,number:failedNumber});
 
   s.active=s.active.filter(id=>id!==playerId);
 

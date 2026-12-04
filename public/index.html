@@ -508,12 +508,47 @@ function tab7Action(action){
     turnId:s.turnId
   });
 }
+
+
+function showTab7Reveal(data,index=0){
+  const eliminated=(data.results||[])
+    .filter(x=>Number(x.rank)>1)
+    .sort((a,b)=>Number(a.rank)-Number(b.rank));
+
+  if(index>=eliminated.length){
+    gameResult({...data,tab7RevealDone:true});
+    return;
+  }
+
+  const player=eliminated[index];
+  const match=String(player.detail||'').match(/round\s+(\d+)/i);
+  const round=match?match[1]:'?';
+
+  show(`
+    <div class="big">❌</div>
+    <h2>${esc(player.avatar||'')} ${esc(player.name)}</h2>
+    <p class="muted">ELIMINATED IN ROUND</p>
+    <div class="tab7-count">${esc(round)}</div>
+    <p class="muted">THE NUMBER WAS</p>
+    <div class="tab7-count">${player.number??'?'}</div>
+    <p class="muted">Revealing results...</p>
+  `);
+
+  setTimeout(()=>showTab7Reveal(data,index+1),2500);
+}
+
+
 function gameResult(data){
   clearInterval(tab7ClockTimer);
   clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
   const rows=data?.results||[];
   const totals=data?.totals||[];
   const game=data?.game;
+  
+  if(game==='tab7'&&!data?.tab7RevealDone){
+    showTab7Reveal(data);
+    return;
+  }
 
   function performance(x){
     if(x.detail) return esc(x.detail);
