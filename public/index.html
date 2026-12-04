@@ -381,6 +381,7 @@ function tab7Event(data){
   },1600);
 }
 
+
 function renderTab7(){
   const s=tab7State;
   if(!s)return;
@@ -390,26 +391,18 @@ function renderTab7(){
   const myTurn=s.activePlayerId===uid;
   const submitted=tab7SubmittedTurnId===s.turnId;
 
+  const count=Number(s.number)||1;
+  const masked=count>17;
+  const numberOpacity=Math.max(
+    0.2,
+    1-((Math.min(count,17)-1)/16)*0.8
+  );
+
   show(`
     <h2>👏 Tab 7</h2>
-    <p class="muted">Count in order. Remember: multiples of 7 or numbers containing 7 require CLAP!</p>
-
-    <div class="panel">
-      <div class="muted">Round ${Number(s.round)||1}</div>
-      <div class="tab7-count">${Number(s.number)||1}</div>
-      <div class="muted">CURRENT NUMBER</div>
-    </div>
-
-    <h2>
-      ${myTurn?'🎯 YOUR TURN!':
-        current?`${esc(current.avatar)} ${esc(current.name)}'s turn`:
-        'Round restarting…'}
-    </h2>
-
-    <div class="big" id="tab7Clock">
-      ${s.activePlayerId?'5.0s':'—'}
-    </div>
-    <p class="muted">Time remaining</p>
+    <p class="muted">
+      Count in order. Multiples of 7 or numbers containing 7 require CLAP!
+    </p>
 
     <div class="tab7-grid">
       ${players.map(p=>`
@@ -428,9 +421,16 @@ function renderTab7(){
       `).join('')}
     </div>
 
-    <div class="tab7-notice" id="tab7Notice">
-      ${esc(tab7Notice)}
+    <h2>
+      ${myTurn?'🎯 YOUR TURN!':
+        current?`${esc(current.avatar)} ${esc(current.name)}'s turn`:
+        'Round restarting…'}
+    </h2>
+
+    <div class="big" id="tab7Clock">
+      ${s.activePlayerId?'5.0s':'—'}
     </div>
+    <p class="muted">Time remaining</p>
 
     <div class="tab7-actions">
       <button id="tab7Call"
@@ -445,6 +445,21 @@ function renderTab7(){
         ${!myTurn||submitted?'disabled':''}>
         👏 CLAP
       </button>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <div class="muted">ROUND ${Number(s.round)||1}</div>
+      <div class="tab7-count"
+        style="opacity:${masked?0:numberOpacity};
+        transition:opacity .4s ease">
+        ${masked?'?':count}
+      </div>
+      <div class="muted">CURRENT NUMBER</div>
+      ${masked?'<p class="muted">Keep counting! The number is hidden.</p>':''}
+    </div>
+
+    <div class="tab7-notice" id="tab7Notice">
+      ${esc(tab7Notice)}
     </div>
 
     <p class="muted">
@@ -471,6 +486,7 @@ function renderTab7(){
     el.textContent=(left/1000).toFixed(1)+'s';
   },100);
 }
+
 
 function tab7Action(action){
   const s=tab7State;
