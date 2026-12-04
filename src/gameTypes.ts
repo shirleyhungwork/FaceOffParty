@@ -1,0 +1,49 @@
+/** Shared server-side types used by the room/session core and game modules. */
+
+export type Player = {
+  id: string;
+  name: string;
+  avatar: string;
+  sock?: string;
+  online: boolean;
+  total: number;
+};
+
+export type StandardRound = {
+  game: string;
+  open: boolean;
+  armed: boolean;
+  t0: number;
+  res: Map<string, number>;
+  down: Map<string, number>;
+  last: Map<string, number>;
+  detail: Map<string, string>;
+};
+
+export type Tab7State = {
+  active: string[];
+  eliminated: string[];
+  eliminationInfo: Map<string, { round: number; reason: string; number: number }>;
+  number: number;
+  round: number;
+  turnId: number;
+  currentPlayerId: string;
+  turnEndsAt: number;
+  timer?: ReturnType<typeof setTimeout>;
+  paused: boolean;
+  finished: boolean;
+  resolve: (rows: any[]) => void;
+};
+
+export type Room = {
+  code: string;
+  hostId: string;
+  mode: string;
+  max: number;
+  state: 'lobby' | 'playing';
+  players: Map<string, Player>;
+  round?: StandardRound;
+  tab7?: Tab7State;
+  active: number;
+  expiryTimer?: ReturnType<typeof setTimeout>;
+};

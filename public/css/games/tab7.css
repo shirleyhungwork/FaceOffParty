@@ -1,0 +1,15 @@
+/* Tab 7 game-specific styles */
+.tab7-count{font-size:clamp(4rem,18vw,6rem);font-weight:950;line-height:1.1;color:var(--ac);margin:12px 0;transition:opacity .4s ease}
+.tab7-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.tab7-tile{aspect-ratio:1;width:100%;max-width:120px;margin:auto;border:2px solid #8885;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px;overflow:hidden;background:#7c3aed10;transition:transform .2s,border-color .2s}
+.tab7-avatar{font-size:clamp(1.5rem,6vw,2.2rem)}
+.tab7-name{font-size:clamp(.68rem,2.5vw,.85rem);font-weight:800;overflow-wrap:anywhere}
+.tab7-tile.turn{border:4px solid var(--ok);box-shadow:0 0 0 5px #16a34a25;transform:scale(1.06)}
+.tab7-tile.eliminated{opacity:.35;filter:grayscale(1);border-color:var(--ac2)}
+.tab7-tile.foul{animation:tab7Foul .65s ease}
+@keyframes tab7Foul{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.tab7-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}
+.tab7-actions button{min-height:64px;font-size:clamp(.85rem,3.5vw,1.1rem);margin:0}
+.tab7-actions .clap{background:var(--ok);border-color:var(--ok)}
+.tab7-notice{min-height:44px;padding:10px;border-radius:12px;background:#7c3aed12;font-weight:750}
+@media(max-width:380px){.tab7-grid{gap:7px}.tab7-tile{padding:5px}}

@@ -1,0 +1,20 @@
+/**
+ * Central list of games included in a FaceOffParty session.
+ * Add new games here only after their server and client modules are ready.
+ */
+
+export const GAME_ORDER = [
+  'quickdraw',
+  'tapfrenzy',
+  'perfectfive',
+  'tab7',
+] as const;
+
+export type GameId = (typeof GAME_ORDER)[number];
+
+export const GAME_INFO: Record<GameId, { name: string; icon: string }> = {
+  quickdraw: { name: 'Quick Draw', icon: '⚡' },
+  tapfrenzy: { name: 'Tap Frenzy', icon: '👆' },
+  perfectfive: { name: 'Perfect Five', icon: '🎯' },
+  tab7: { name: 'Tab 7', icon: '👏' },
+};
