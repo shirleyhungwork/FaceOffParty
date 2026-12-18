@@ -125,7 +125,34 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
 	}
 
   function startTurn(room:Room){const s=states.get(room)!;if(s.order.length===0){beginVoting(room);return;}nextDrawingTurn(room);}
-  function startTieBreak(room:Room,tied:string[]){const s=states.get(room)!;s.tieBreak=true;s.order=tied.slice();s.eligible=[...room.players.keys()];s.turnIndex=0;s.strokeStarted=false;emit(room,'fakeartist:tie-break',{players:tied.map(id=>({id,name:player(room,id)?.name,avatar:player(room,id)?.avatar}))});startTurn(room);}
+  function startTieBreak(room:Room,tied:string[]) {
+  const s = states.get(room)!;
+
+  // Re-enter drawing phase after voting.
+  s.phase = 'drawing';
+
+  // Only tied players may draw.
+  s.tieBreak = true;
+  s.order = tied.filter(id => player(room, id)?.online);
+
+  // All connected players can vote again afterwards.
+  s.eligible = [...room.players.keys()]
+    .filter(id => player(room, id)?.online);
+
+  s.turnIndex = 0;
+  s.strokeStarted = false;
+  s.strokeEnded = false;
+
+  emit(room, 'fakeartist:tie-break', {
+    players: s.order.map(id => ({
+      id,
+      name: player(room, id)?.name,
+      avatar: player(room, id)?.avatar
+    }))
+  });
+
+  startTurn(room);
+}
   
 function resolveVotes(room:Room){
   const s=states.get(room);

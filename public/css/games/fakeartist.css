@@ -17,3 +17,43 @@
   touch-action: none;
   cursor: crosshair;
 }
+
+/* Larger Fake Artist drawing area */
+.fa-shell {
+  width: min(calc(100% - 24px), 1200px);
+}
+
+.fa-board-wrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 3px solid #ded8f5;
+  border-radius: 16px;
+  background: #fff;
+}
+
+/* Override the global background canvas styles */
+.fa-board-wrap canvas {
+  position: relative !important;
+  inset: auto !important;
+  z-index: 1 !important;
+  display: block;
+  width: 100%;
+  height: auto !important;
+  max-width: 100%;
+  pointer-events: auto !important;
+  touch-action: none;
+  cursor: crosshair;
+  background: #fff;
+}
+
+/* Player color indicators */
+.fa-color-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+  border: 1px solid #777;
+}

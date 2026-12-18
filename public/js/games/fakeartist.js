@@ -1,10 +1,50 @@
 'use strict';
 let faState=null,faCanvas=null,faCtx=null,faDrawing=false,faTurnTimer=null,faMyRole=null,faWord=null,faTurnId=0,faLastPoint=null,faRevealData=null;
+const FA_COLORS = [
+  '#e53935', // Red
+  '#1e88e5', // Blue
+  '#43a047', // Green
+  '#8e24aa', // Purple
+  '#fb8c00', // Orange
+  '#00897b', // Teal
+  '#6d4c41', // Brown
+  '#3949ab', // Indigo
+  '#c2185b', // Pink
+  '#7cb342', // Light green
+  '#00838f', // Cyan
+  '#5e35b1'  // Deep purple
+];
+
+function faPlayerColor(playerId) {
+  const index = (faState?.players || [])
+    .findIndex(p => String(p.id) === String(playerId));
+
+  return FA_COLORS[(index < 0 ? 0 : index) % FA_COLORS.length];
+}
 function faSend(data){if(socket?.connected)socket.emit('input',data);}
 function faMessage(html){const el=document.querySelector('#faMessage');if(el)el.innerHTML=html;}
 function faCanvasPoint(e){const r=faCanvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};}
-function faDraw(points){if(!faCtx||!points?.length)return;faCtx.strokeStyle='#222';faCtx.lineWidth=4;faCtx.lineCap='round';faCtx.lineJoin='round';faCtx.beginPath();points.forEach((p,i)=>{const x=p.x*faCanvas.width,y=p.y*faCanvas.height;if(i===0)faCtx.moveTo(x,y);else faCtx.lineTo(x,y);});faCtx.stroke();}
-function faStart(data){faState={phase:'drawing',round:1,totalRounds:3,activePlayerId:'',players:data.players||[],eligible:[],tieBreak:false};faMyRole=null;faWord=null;show(`<div class="fa-shell"><h1>🎨 Fake Artist</h1><div class="fa-status fa-top-note" id="faMessage">Your role is being assigned…</div><div id="faRole" class="fa-role">Please wait for your secret role.</div><div class="fa-board-wrap"><canvas id="faBoard" width="1000" height="650"></canvas></div><div id="faControls"></div><div id="faPlayers" class="fa-players"></div></div>`);faCanvas=document.querySelector('#faBoard');faCtx=faCanvas.getContext('2d');faCanvas.addEventListener('pointerdown',faPointerDown);faCanvas.addEventListener('pointermove',faPointerMove);faCanvas.addEventListener('pointerup',faPointerUp);faCanvas.addEventListener('pointercancel',faPointerUp);}
+function faDraw(points, playerId) {
+  if (!faCtx || !points?.length) return;
+
+  faCtx.strokeStyle = faPlayerColor(playerId);
+  faCtx.lineWidth = 5;
+  faCtx.lineCap = 'round';
+  faCtx.lineJoin = 'round';
+
+  faCtx.beginPath();
+
+  points.forEach((p, i) => {
+    const x = p.x * faCanvas.width;
+    const y = p.y * faCanvas.height;
+
+    if (i === 0) faCtx.moveTo(x, y);
+    else faCtx.lineTo(x, y);
+  });
+
+  faCtx.stroke();
+}
+function faStart(data){faState={phase:'drawing',round:1,totalRounds:3,activePlayerId:'',players:data.players||[],eligible:[],tieBreak:false};faMyRole=null;faWord=null;show(`<div class="fa-shell"><h1>🎨 Fake Artist</h1><div class="fa-status fa-top-note" id="faMessage">Your role is being assigned…</div><div id="faRole" class="fa-role">Please wait for your secret role.</div><div class="fa-board-wrap"><canvas id="faBoard" width="1200" height="780"></canvas></div><div id="faControls"></div><div id="faPlayers" class="fa-players"></div></div>`);faCanvas=document.querySelector('#faBoard');faCtx=faCanvas.getContext('2d');faCanvas.addEventListener('pointerdown',faPointerDown);faCanvas.addEventListener('pointermove',faPointerMove);faCanvas.addEventListener('pointerup',faPointerUp);faCanvas.addEventListener('pointercancel',faPointerUp);}
 
 
 function faRole(data){
@@ -32,8 +72,19 @@ function faRole(data){
 
 
 function faUpdate(data){faState={...(faState||{}),...data};if(data?.role&&(!faMyRole||faMyRole!==data.role))faRole({role:data.role,word:data.word});faRenderPlayers();}
-function faRenderPlayers(){const el=document.querySelector('#faPlayers');if(!el||!faState)return;el.innerHTML=(faState.players||[]).map(p=>`<span class="fa-player ${p.id===faState.activePlayerId?'active':''}">${esc(p.avatar)} ${esc(p.name)}</span>`).join('');}
+function faRenderPlayers() {
+  const el = document.querySelector('#faPlayers');
 
+  if (!el || !faState) return;
+
+  el.innerHTML = (faState.players || []).map(p => `
+    <span class="fa-player ${p.id === faState.activePlayerId ? 'active' : ''}">
+      <span class="fa-color-dot"
+        style="background:${faPlayerColor(p.id)}"></span>
+      ${esc(p.avatar)} ${esc(p.name)}
+    </span>
+  `).join('');
+}
 
 function faTurn(data){
   if(!faState)return;
@@ -93,10 +144,18 @@ function faPointerDown(e){if(!faState||faState.phase!=='drawing'||faState.active
 function faPointerMove(e){if(!faDrawing)return;e.preventDefault();const p=faCanvasPoint(e);faSend({type:'fakeartist:stroke-points',turnId:faTurnId,points:[faLastPoint,p]});faLastPoint=p;}
 function faPointerUp(e){if(!faDrawing)return;faDrawing=false;faSend({type:'fakeartist:stroke-end',turnId:faTurnId});faLastPoint=null;}
 function faStrokeStart(){/* stroke chunks arrive immediately from server */}
-function faStrokePoints(data){if(data.turnId===faTurnId)faDraw(data.points);}
+function faStrokePoints(data) {
+  if (data.turnId === faTurnId) {
+    faDraw(data.points, data.playerId);
+  }
+}
 function faTurnEnded(data){if(data.playerId===uid){faDrawing=false;faMessage(data.reason==='timeout'?'Time is up! Your turn was passed.':'Stroke complete!');}}
 function fakeArtistError(data){faDrawing=false;faMessage('<b>Drawing notice:</b> '+esc(data?.message||'Your stroke was not accepted.'));}
-function faRound(data){if(faCtx)faCtx.clearRect(0,0,faCanvas.width,faCanvas.height);faMessage(`Starting drawing round ${data.round} of ${data.total}…`);}
+function faRound(data) {
+  // Keep all previous drawings visible.
+  // The board is cleared only when a new game starts.
+  faMessage(`Starting drawing round ${data.round} of ${data.total}…`);
+}
 function faVoting(data){faState.phase='voting';faState.eligible=data.eligible;clearInterval(faTurnTimer);faMessage('Who is the Fake Artist? Cast your vote.');const controls=document.querySelector('#faControls');if(!controls)return;controls.innerHTML=`<h3>${data.tieBreak?'Tie-break vote':'Vote for the Fake Artist'}</h3><div class="fa-votes">${(data.players||[]).map(p=>`<button class="secondary" onclick="faVote('${p.id}')">${esc(p.avatar)} ${esc(p.name)}</button>`).join('')}</div>`;faRenderPlayers();}
 function faVote(id){faSend({type:'fakeartist:vote',target:id});const c=document.querySelector('#faControls');if(c)c.innerHTML='<p>Your vote is in. Waiting for everyone…</p>';}
 function faTieBreak(data){faMessage('Tie! Only the tied players will draw one more stroke.');}
