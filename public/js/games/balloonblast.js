@@ -6,22 +6,17 @@ let bbMessage = '';
 let bbSubmitting = false;
 
 function balloonBlastStart(data) {
-  show('game');
-  const app = document.getElementById('game');
-  if (!app) return;
+  bbState = data || null;
+  bbMessage = 'Get ready...';
+  bbSubmitting = false;
 
-  app.innerHTML = `
-    <div class="balloon-blast">
-      <h2>🎈 Balloon Blast</h2>
-      <p>Guess the secret number without popping your balloon!</p>
-      <div id="bbMessage">Get ready...</div>
-      <div id="bbBalloon" class="bb-balloon">🎈</div>
-      <div id="bbRange">Range: 1–100</div>
-      <div id="bbPlayers"></div>
-      <input id="bbGuess" type="number" min="1" max="100" placeholder="Your guess">
-      <button onclick="submitBalloonBlastGuess()">Guess</button>
+  show(`
+    <div class="bb-shell">
+      <div class="big">🎈</div>
+      <h1>Balloon Blast</h1>
+      <p>Get ready to guess the secret number!</p>
     </div>
-  `;
+  `);
 }
 
 function balloonBlastUpdate(data) {
