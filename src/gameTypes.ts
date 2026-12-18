@@ -35,7 +35,6 @@ export type Tab7State = {
   paused: boolean;
   finished: boolean;
   resolve: (rows: any[]) => void;
-  missed: Set<string>;
 };
 
 export type Room = {

@@ -173,24 +173,6 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
     push(room);
   }
   
-  function handleDisconnect(room: Room, playerId: string) {
-	  const state = room.tab7;
-
-	  if (!state || state.finished) return;
-
-	  // Record the missed game even if the player was already eliminated.
-	  state.missed.add(playerId);
-
-	  // A disconnected active player is safely eliminated.
-	  // This advances the game without waiting for their turn timeout.
-	  if (state.active.includes(playerId)) {
-		eliminate(room, playerId, 'disconnected');
-		return;
-	  }
-
-	  push(room);
-	}
-	
   
 	function handleDisconnect(room: Room, playerId: string) {
 	  const state = room.tab7;
@@ -200,16 +182,11 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
 	  state.missed.add(playerId);
 
 	  const index = state.active.indexOf(playerId);
+	  if (index === -1) return;
 
-	  // Already eliminated or not participating.
-	  if (index === -1) {
-		push(room);
-		return;
-	  }
+	  const wasCurrent = state.currentPlayerId === playerId;
 
-	  const wasCurrentPlayer = state.currentPlayerId === playerId;
-
-	  if (wasCurrentPlayer && state.timer) {
+	  if (wasCurrent && state.timer) {
 		clearTimeout(state.timer);
 		state.timer = undefined;
 	  }
@@ -244,18 +221,14 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
 		return;
 	  }
 
-	  // Only advance the turn if the disconnected player
-	  // was the one currently expected to act.
-	  if (wasCurrentPlayer) {
-		state.turnId++;
-
-		// Select the next remaining player immediately.
+	  if (wasCurrent) {
+		state.paused = false;
 		state.currentPlayerId =
 		  state.active[Math.min(index, state.active.length - 1)];
-
 		startTurn(room);
 	  }
 	}
+
 
 
   function handleInput(room: Room, uid: string, input: Tab7Input) {
@@ -323,7 +296,6 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
         paused: false,
         finished: false,
         resolve,
-		missed: new Set(),
       };
       room.tab7 = state;
       startTurn(room);
