@@ -37,6 +37,23 @@ export type Tab7State = {
   resolve: (rows: any[]) => void;
 };
 
+export interface BalloonBlastState {
+  secretNumber: number;
+  minRange: number;
+  maxRange: number;
+  currentPlayerIndex: number;
+  playerOrder: string[];
+  eliminatedPlayers: string[];
+  lastGuess: number | null;
+  lastGuessResult:
+    | "too-low"
+    | "too-high"
+    | "eliminated"
+    | null;
+  championId: string | null;
+  status: "playing" | "finished";
+}
+
 export type Room = {
   code: string;
   hostId: string;
@@ -46,6 +63,7 @@ export type Room = {
   players: Map<string, Player>;
   round?: StandardRound;
   tab7?: Tab7State;
+  balloonBlast?: BalloonBlastState;
   active: number;
   expiryTimer?: ReturnType<typeof setTimeout>;
 };

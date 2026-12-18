@@ -1,0 +1,97 @@
+
+.bb-shell {
+  width: 100%;
+  text-align: center;
+}
+
+.bb-range {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 18px 0 10px;
+  padding: 12px;
+  background: #7c3aed12;
+  border-radius: 16px;
+}
+
+.bb-range strong {
+  color: var(--ac);
+  font-size: 2rem;
+}
+
+.bb-balloon-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 180px;
+}
+
+.bb-balloon {
+  font-size: 110px;
+  line-height: 1;
+  transform-origin: center bottom;
+  animation: bb-float 1.5s ease-in-out infinite;
+  filter: drop-shadow(0 8px 8px #0002);
+}
+
+.bb-balloon.popping {
+  animation: bb-pop .65s ease-out forwards;
+}
+
+@keyframes bb-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-12px) scale(1.04); }
+}
+
+@keyframes bb-pop {
+  0% { transform: scale(1); opacity: 1; }
+  35% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+.bb-turn {
+  margin: 12px 0;
+  font-size: 1.15rem;
+}
+
+.bb-input {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.bb-input input {
+  width: 130px;
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.bb-players {
+  text-align: left;
+  margin-top: 22px;
+}
+
+.bb-player {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin: 6px 0;
+  border-radius: 12px;
+  background: #7c3aed10;
+}
+
+.bb-player.active {
+  outline: 2px solid var(--ac);
+  font-weight: 800;
+}
+
+.bb-player.eliminated {
+  opacity: .5;
+  text-decoration: line-through;
+}

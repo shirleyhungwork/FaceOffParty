@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast: 'Balloon Blast'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast: '🎈'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -152,6 +152,11 @@ function connectSocket(onConnected){
   socket.on('fakeartist:judge',data=>fakeArtistJudge(data));
   socket.on('fakeartist:reveal',data=>fakeArtistReveal(data));
   socket.on('fakeartist:error',data=>fakeArtistError(data));
+  socket.on('balloonblast:start', balloonBlastStart);
+  socket.on('balloonblast:update', balloonBlastUpdate);
+  socket.on('balloonblast:guess-result', balloonBlastGuessResult);
+  socket.on('balloonblast:pop', balloonBlastPop);
+  socket.on('balloonblast:error', balloonBlastError);
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
 }
@@ -229,15 +234,15 @@ function renderLobby(){
       </div>
 
       <p class="muted">
-        ${onlineCount<3
-          ?`Waiting for ${3-onlineCount} more connected player(s)…`
+        ${onlineCount<2
+          ?`Waiting for ${2-onlineCount} more connected player(s)…`
           :'The room is ready to start.'}
       </p>
 
       ${isHost?`
         <button
           onclick="startGame()"
-          ${onlineCount<3?'disabled':''}>
+          ${onlineCount<2?'disabled':''}>
           Start party
         </button>
       `:''}

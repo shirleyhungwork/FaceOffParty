@@ -7,7 +7,10 @@ import {createQuickDrawGame} from './games/quickdraw';
 import {createTapFrenzyGame} from './games/tapfrenzy';
 import {createPerfectFiveGame} from './games/perfectfive';
 import {createFakeArtistGame} from './games/fakeartist';
-import {GAME_ORDER} from './games/registry';
+import { createBalloonBlastGame } from './games/balloonblast';
+import { GAME_ORDER, GAME_MIN_PLAYERS } from './games/registry';
+
+const GAMES = GAME_ORDER;
 
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
@@ -157,6 +160,7 @@ const quickDrawGame=createQuickDrawGame({io,sleep,randomInt});
 const tapFrenzyGame=createTapFrenzyGame({io,sleep,randomInt});
 const perfectFiveGame=createPerfectFiveGame({io,sleep,randomInt});
 const fakeArtistGame=createFakeArtistGame({io,sleep,randomInt,points:POINTS});
+const balloonBlastGame = createBalloonBlastGame({io,sleep,randomInt,points: POINTS});
 const standardGames={quickdraw:quickDrawGame,tapfrenzy:tapFrenzyGame,perfectfive:perfectFiveGame} as const;
 
 
@@ -256,9 +260,9 @@ io.on('connection',s=>{
 });
   s.on('room:start',(cb?:Function)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid)return cb?.({error:'not_host'});
     if(r.state!=='lobby')return cb?.({error:'in_progress'});
-    if([...r.players.values()].filter(p=>p.online).length<3)return cb?.({error:'need_3_players'});
+    if([...r.players.values()].filter(p=>p.online).length<2)return cb?.({error:'need_2_players'});
     cb?.({ok:true});session(r).catch(console.error);});
-  s.on('input',(e:{type:string;turnId?:number;[key:string]:any})=>{const r=rooms.get(s.data.code);if(!r)return;if(e?.type?.startsWith('fakeartist:')){fakeArtistGame.handleInput(r,uid,e);return;}if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
+  s.on('input',(e:{type:string;turnId?:number;[key:string]:any})=>{const r=rooms.get(s.data.code);if(!r)return;if(e?.type?.startsWith('fakeartist:')){fakeArtistGame.handleInput(r,uid,e);return;}if(e?.type?.startsWith('balloonblast:')){balloonBlastGame.handleInput(r, uid, e);return;}if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
     if(r.round){
       const game=standardGames[r.round.game as keyof typeof standardGames];
       game?.handleInput(r.round,uid,String(e?.type));
@@ -293,6 +297,8 @@ if(r.tab7){
 // or remove them from the voting group.
 fakeArtistGame.handleDisconnect(r,uid);
 
+balloonBlastGame.handleDisconnect(r, uid);
+
   // Automatically transfer host privileges if necessary.
   if(r.hostId===uid){
     transferHost(r);
@@ -308,60 +314,183 @@ fakeArtistGame.handleDisconnect(r,uid);
 });
 
 
-async function session(r:Room){
-  r.state='playing';r.players.forEach(p=>p.total=0);push(r);const log:any[]=[];
-  
-  for(const g of GAMES){
-    if(g==='fakeartist'){
-      const rows=await fakeArtistGame.play(r);
-      rows.forEach(x=>{const p=r.players.get(x.id);if(p)p.total+=x.points;});
-      log.push({g,rows});
-      io.to(r.code).emit('game:result',{game:g,results:rows,totals:snap(r).players});
+
+async function session(r: Room) {
+  r.state = 'playing';
+  r.players.forEach(p => p.total = 0);
+  push(r);
+
+  const log: any[] = [];
+
+  // Games that meet the minimum player requirement.
+  const onlineCount = () =>
+    [...r.players.values()].filter(p => p.online).length;
+
+  const selectedGames = GAMES.filter(
+    g => onlineCount() >= GAME_MIN_PLAYERS[g]
+  );
+
+  // Randomize game order without repeating games.
+  for (let i = selectedGames.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [selectedGames[i], selectedGames[j]] =
+      [selectedGames[j], selectedGames[i]];
+  }
+
+  for (const g of selectedGames) {
+
+    // Recheck player count before starting each game.
+    if (onlineCount() < GAME_MIN_PLAYERS[g]) {
+      continue;
+    }
+
+    // BALLOON BLAST
+    if (g === 'balloonblast') {
+      const rows = await balloonBlastGame.play(r);
+
+      rows.forEach(x => {
+        const p = r.players.get(x.id);
+        if (p) p.total += x.points;
+      });
+
+      log.push({ g, rows });
+
+      io.to(r.code).emit('game:result', {
+        game: g,
+        results: rows,
+        totals: snap(r).players
+      });
+
       await sleep(6000);
       continue;
     }
-    if(g==='tab7'){
-      const rows=await tab7Game.play(r);
-      rows.forEach(x=>{const p=r.players.get(x.id);if(p)p.total+=x.points;});
-      log.push({g,rows});
-      io.to(r.code).emit('game:result',{game:g,results:rows,totals:snap(r).players});
+
+    // FAKE ARTIST
+    if (g === 'fakeartist') {
+      const rows = await fakeArtistGame.play(r);
+
+      rows.forEach(x => {
+        const p = r.players.get(x.id);
+        if (p) p.total += x.points;
+      });
+
+      log.push({ g, rows });
+
+      io.to(r.code).emit('game:result', {
+        game: g,
+        results: rows,
+        totals: snap(r).players
+      });
+
       await sleep(6000);
       continue;
-   }
-    const standardGame=standardGames[g as keyof typeof standardGames];
-    if(!standardGame)throw new Error(`No game controller registered for ${g}`);
-    const rd=await standardGame.play(r);
+    }
 
-    const rows=[...r.players.values()]
-	  .map(p=>({
-		id:p.id,
-		name:p.name,
-		avatar:p.avatar,
-		score:rd.res.get(p.id)||0,
-		detail:rd.missed.has(p.id)
-		  ? 'Disconnected · minimum points'
-		  : rd.detail.get(p.id)||
-			(g==='tapfrenzy'
-			  ? `${Math.round((rd.res.get(p.id)||0)/10)} taps`
-			  : 'No response'),
-		missed:rd.missed.has(p.id)
-	  }))
-	  .sort((a,b)=>b.score-a.score)
-	  .map((x,i)=>({
-		...x,
-		rank:i+1,
-		points:x.missed
-		  ? 1
-		  : POINTS[Math.min(i,POINTS.length-1)]
-	  }));
-    rows.forEach(x=>{r.players.get(x.id)!.total+=x.points;});log.push({g,rows});
-    io.to(r.code).emit('game:result',{game:g,results:rows,totals:snap(r).players});await sleep(6000);
+    // TAB 7
+    if (g === 'tab7') {
+      const rows = await tab7Game.play(r);
+
+      rows.forEach(x => {
+        const p = r.players.get(x.id);
+        if (p) p.total += x.points;
+      });
+
+      log.push({ g, rows });
+
+      io.to(r.code).emit('game:result', {
+        game: g,
+        results: rows,
+        totals: snap(r).players
+      });
+
+      await sleep(6000);
+      continue;
+    }
+
+    // STANDARD GAMES
+    const standardGame =
+      standardGames[g as keyof typeof standardGames];
+
+    if (!standardGame) {
+      throw new Error(`No game controller registered for ${g}`);
+    }
+
+    const rd = await standardGame.play(r);
+
+    const rows = [...r.players.values()]
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        score: rd.res.get(p.id) || 0,
+        detail: rd.missed.has(p.id)
+          ? 'Disconnected · minimum points'
+          : rd.detail.get(p.id) ||
+            (g === 'tapfrenzy'
+              ? `${Math.round((rd.res.get(p.id) || 0) / 10)} taps`
+              : 'No response'),
+        missed: rd.missed.has(p.id)
+      }))
+      .sort((a, b) => b.score - a.score)
+      .map((x, i) => ({
+        ...x,
+        rank: i + 1,
+        points: x.missed
+          ? 1
+          : POINTS[Math.min(i, POINTS.length - 1)]
+      }));
+
+    rows.forEach(x => {
+      r.players.get(x.id)!.total += x.points;
+    });
+
+    log.push({ g, rows });
+
+    io.to(r.code).emit('game:result', {
+      game: g,
+      results: rows,
+      totals: snap(r).players
+    });
+
+    await sleep(6000);
   }
-  const champ=[...r.players.values()].sort((a,b)=>b.total-a.total)[0];
-  io.to(r.code).emit('session:end',{champion:{id:champ.id,name:champ.name,avatar:champ.avatar},totals:snap(r).players});
-  r.state='lobby';push(r);
-  try{const s=await pool.query('INSERT INTO sessions(room_code,champion_id) VALUES($1,$2) RETURNING id',[r.code,champ.id]);
-    for(const l of log)for(const x of l.rows)await pool.query('INSERT INTO game_results(session_id,user_id,game,score,rank,points) VALUES($1,$2,$3,$4,$5,$6)',[s.rows[0].id,x.id,l.g,x.score,x.rank,x.points]);}
-  catch(e){console.error('persist failed',e);}
+
+  // SESSION CHAMPION
+  const champ = [...r.players.values()]
+    .sort((a, b) => b.total - a.total)[0];
+
+  if (champ) {
+    io.to(r.code).emit('session:end', {
+      champion: {
+        id: champ.id,
+        name: champ.name,
+        avatar: champ.avatar
+      },
+      totals: snap(r).players
+    });
+
+    r.state = 'lobby';
+    push(r);
+
+    // SAVE SESSION RESULTS
+    try {
+      const s = await pool.query(
+        'INSERT INTO sessions(room_code,champion_id) VALUES($1,$2) RETURNING id',
+        [r.code, champ.id]
+      );
+
+      for (const l of log) {
+        for (const x of l.rows) {
+          await pool.query(
+            'INSERT INTO game_results(session_id,user_id,game,score,rank,points) VALUES($1,$2,$3,$4,$5,$6)',
+            [s.rows[0].id, x.id, l.g, x.score, x.rank, x.points]
+          );
+        }
+      }
+    } catch (e) {
+      console.error('persist failed', e);
+    }
+  }
 }
+
 migrate().then(() => server.listen(PORT, '0.0.0.0', () => {console.log('FaceOffParty listening on 0.0.0.0:', PORT);})).catch(e => {console.error(e);process.exit(1);});
