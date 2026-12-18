@@ -5,10 +5,88 @@ function faMessage(html){const el=document.querySelector('#faMessage');if(el)el.
 function faCanvasPoint(e){const r=faCanvas.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};}
 function faDraw(points){if(!faCtx||!points?.length)return;faCtx.strokeStyle='#222';faCtx.lineWidth=4;faCtx.lineCap='round';faCtx.lineJoin='round';faCtx.beginPath();points.forEach((p,i)=>{const x=p.x*faCanvas.width,y=p.y*faCanvas.height;if(i===0)faCtx.moveTo(x,y);else faCtx.lineTo(x,y);});faCtx.stroke();}
 function faStart(data){faState={phase:'drawing',round:1,totalRounds:3,activePlayerId:'',players:data.players||[],eligible:[],tieBreak:false};faMyRole=null;faWord=null;show(`<div class="fa-shell"><h1>🎨 Fake Artist</h1><div class="fa-status fa-top-note" id="faMessage">Your role is being assigned…</div><div id="faRole" class="fa-role">Please wait for your secret role.</div><div class="fa-board-wrap"><canvas id="faBoard" width="1000" height="650"></canvas></div><div id="faControls"></div><div id="faPlayers" class="fa-players"></div></div>`);faCanvas=document.querySelector('#faBoard');faCtx=faCanvas.getContext('2d');faCanvas.addEventListener('pointerdown',faPointerDown);faCanvas.addEventListener('pointermove',faPointerMove);faCanvas.addEventListener('pointerup',faPointerUp);faCanvas.addEventListener('pointercancel',faPointerUp);}
-function faRole(data){faMyRole=data.role;faWord=data.word;const el=document.querySelector('#faRole');if(el)el.innerHTML=data.role==='fake'?'<strong>You are the Fake Artist!</strong><br>You do not know the secret word. Blend in!':data.role==='provider'?`<strong>You are the Answer Provider.</strong><br>Secret word: <b>${esc(data.word)}</b>`:`<strong>You are a Real Artist!</strong><br>Secret word: <b>${esc(data.word)}</b>`;faMessage(data.role==='fake'?'Your role: Fake Artist. Draw along without knowing the word.':data.role==='provider'?'Your role: Answer Provider. Draw one line to help set the example.':'Your role: Real Artist. Draw the secret word: <b>'+esc(data.word)+'</b>');}
+
+function faRole(data){
+  faMyRole=data.role;
+  faWord=data.word;
+
+  const el=document.querySelector('#faRole');
+
+  if(el){
+    el.innerHTML=data.role==='fake'
+      ? '<strong>You are the Fake Artist!</strong><br>You do not know the secret word. Blend in!'
+      : data.role==='provider'
+        ? `<strong>You are the Answer Provider.</strong><br>Secret word: <b>${esc(data.word)}</b>`
+        : `<strong>You are a Real Artist!</strong><br>Secret word: <b>${esc(data.word)}</b>`;
+  }
+
+  faMessage(
+    data.role==='fake'
+      ? 'Your role: Fake Artist. Draw along without knowing the word.'
+      : data.role==='provider'
+        ? 'Your role: Answer Provider. Draw one line to help set the example.'
+        : `Your role: Real Artist. Draw the secret word: <b>${esc(data.word)}</b>`
+  );
+}
+
 function faUpdate(data){faState={...(faState||{}),...data};if(data?.role&&(!faMyRole||faMyRole!==data.role))faRole({role:data.role,word:data.word});faRenderPlayers();}
 function faRenderPlayers(){const el=document.querySelector('#faPlayers');if(!el||!faState)return;el.innerHTML=(faState.players||[]).map(p=>`<span class="fa-player ${p.id===faState.activePlayerId?'active':''}">${esc(p.avatar)} ${esc(p.name)}</span>`).join('');}
-function faTurn(data){if(!faState)return;faDrawing=false;faState.activePlayerId=data.activePlayerId;faState.round=data.round;faState.tieBreak=!!data.tieBreak;faTurnId=data.turnId;faState.phase='drawing';faRenderPlayers();const me=data.activePlayerId===uid;faMessage(`${faState.tieBreak?'Tie-break drawing':'Round '+data.round+' of 3'} · ${me?'Your turn — draw one continuous line!':esc((faState.players||[]).find(p=>p.id===data.activePlayerId)?.name||'A player')+' is drawing'}`);const controls=document.querySelector('#faControls');if(controls)controls.innerHTML=me&&faMyRole!=='provider'?'<p>Draw one continuous stroke. Lift your finger or mouse to finish.</p>':me?'<p>You are the answer provider. Add one continuous stroke.</p>':'<p>Watch the shared drawing board.</p>';clearInterval(faTurnTimer);faTurnTimer=setInterval(()=>{const left=Math.max(0,Math.ceil((data.turnEndsAt-Date.now())/1000));const m=document.querySelector('#faTimer');if(m)m.textContent=`${left}s`;},250);if(controls)controls.insertAdjacentHTML('beforeend','<div id="faTimer" class="fa-timer">60s</div>');}
+
+function faTurn(data){
+  if(!faState)return;
+
+  faDrawing=false;
+  faState.activePlayerId=data.activePlayerId;
+  faState.round=data.round;
+  faState.tieBreak=!!data.tieBreak;
+  faTurnId=data.turnId;
+  faState.phase='drawing';
+
+  faRenderPlayers();
+
+  const me=data.activePlayerId===uid;
+
+  faMessage(
+    `${faState.tieBreak?'Tie-break drawing':'Round '+data.round+' of 3'} · ${
+      me
+        ? 'Your turn — draw one continuous line!'
+        : esc((faState.players||[]).find(p=>p.id===data.activePlayerId)?.name||'A player')+' is drawing'
+    }`
+  );
+
+  const controls=document.querySelector('#faControls');
+
+  if(controls){
+    controls.innerHTML=me
+      ? faMyRole==='provider'
+        ? '<p>You are the answer provider. Add one continuous stroke.</p>'
+        : '<p>Draw one continuous stroke. Lift your finger or mouse to finish.</p>'
+      : '<p>Watch the shared drawing board.</p>';
+  }
+
+  clearInterval(faTurnTimer);
+
+  faTurnTimer=setInterval(()=>{
+    const left=Math.max(
+      0,
+      Math.ceil((data.turnEndsAt-Date.now())/1000)
+    );
+
+    const timer=document.querySelector('#faTimer');
+
+    if(timer){
+      timer.textContent=`${left}s`;
+    }
+  },250);
+
+  if(controls){
+    controls.insertAdjacentHTML(
+      'beforeend',
+      '<div id="faTimer" class="fa-timer">60s</div>'
+    );
+  }
+}
+
 function faPointerDown(e){if(!faState||faState.phase!=='drawing'||faState.activePlayerId!==uid||faDrawing)return;e.preventDefault();faDrawing=true;try{faCanvas.setPointerCapture(e.pointerId);}catch{}faLastPoint=faCanvasPoint(e);faSend({type:'fakeartist:stroke-start',turnId:faTurnId});faSend({type:'fakeartist:stroke-points',turnId:faTurnId,points:[faLastPoint]});}
 function faPointerMove(e){if(!faDrawing)return;e.preventDefault();const p=faCanvasPoint(e);faSend({type:'fakeartist:stroke-points',turnId:faTurnId,points:[faLastPoint,p]});faLastPoint=p;}
 function faPointerUp(e){if(!faDrawing)return;faDrawing=false;faSend({type:'fakeartist:stroke-end',turnId:faTurnId});faLastPoint=null;}
