@@ -276,14 +276,22 @@ io.on('connection',s=>{
   p.sock=undefined;
   
   // Mark this player as having missed the current standard game.
-  if(r.round){
-    r.round.missed.add(uid);
-  }
+if(r.round){
+  r.round.missed.add(uid);
 
-  // Let Tab 7 safely eliminate a disconnected active player.
-  if(r.tab7){
-    tab7Game.handleDisconnect(r,uid);
-  }
+  // A player who disconnects while holding Perfect Five
+  // must not retain an unfinished hold.
+  r.round.down.delete(uid);
+}
+
+// Immediately advance the current Tab 7 turn if needed.
+if(r.tab7){
+  tab7Game.handleDisconnect(r,uid);
+}
+
+// Immediately skip a disconnected Fake Artist turn
+// or remove them from the voting group.
+fakeArtistGame.handleDisconnect(r,uid);
 
   // Automatically transfer host privileges if necessary.
   if(r.hostId===uid){

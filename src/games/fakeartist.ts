@@ -8,6 +8,7 @@ type FAState = {
   turnIndex: number; turnId: number; turnEndsAt: number; timer?: ReturnType<typeof setTimeout>;
   strokeStarted: boolean; strokeEnded: boolean; votes: Map<string,string>; guessSubmitted: boolean;
   resolve: (rows: any[]) => void; finished: boolean;
+  missed: Set<string>;
 };
 const WORDS = ['Pineapple','Airplane','Volcano','Guitar','Penguin','Castle','Pizza','Rainbow','Bicycle','Octopus','Spaceship','Waterfall','Cactus','Dragon','Popcorn','Snowman','Telescope','Dinosaur','Hamburger','Lighthouse'];
 const TURN_MS = 60_000;
@@ -22,22 +23,245 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
   function snapshot(room:Room, uid?:string){const s=states.get(room)!;return {phase:s.phase,round:s.round,tieBreak:s.tieBreak,turnId:s.turnId,activePlayerId:current(room),turnEndsAt:s.turnEndsAt,serverNow:Date.now(),players:publicPlayers(room),eligible:s.eligible,hasVoted:s.votes.has(uid||''),role:uid===s.fakeId?'fake':uid===s.providerId?'provider':'artist',word:uid===s.fakeId?null:s.word,providerId:s.providerId};}
   function push(room:Room){const s=states.get(room)!;for(const p of room.players.values()) if(p.sock) io.to(p.sock).emit('fakeartist:update',snapshot(room,p.id));}
   function clearTimer(s:FAState){if(s.timer)clearTimeout(s.timer);s.timer=undefined;}
-  function rows(room:Room,winnerId:string,detail:string){const s=states.get(room)!;const all=[...room.players.keys()];const order=winnerId===s.fakeId?[s.fakeId,...all.filter(id=>id!==s.fakeId)]:[...all.filter(id=>id!==s.fakeId),s.fakeId];return order.map((id,i)=>{const p=player(room,id)!;return {id,name:p.name,avatar:p.avatar,score:order.length-i,rank:i+1,points:points[Math.min(i,points.length-1)]||0,detail:i===0?detail:(id===s.fakeId?'Fake Artist':'Artist')}});}
+  
+	function rows(room:Room,winnerId:string,detail:string){
+	  const s=states.get(room)!;
+	  const all=[...room.players.keys()];
+
+	  const order=winnerId===s.fakeId
+		? [s.fakeId,...all.filter(id=>id!==s.fakeId)]
+		: [...all.filter(id=>id!==s.fakeId),s.fakeId];
+
+	  return order.map((id,i)=>{
+		const p=player(room,id)!;
+
+		return {
+		  id,
+		  name:p.name,
+		  avatar:p.avatar,
+		  score:order.length-i,
+		  rank:i+1,
+		  points:s.missed.has(id)
+			? 1
+			: points[Math.min(i,points.length-1)]||0,
+		  detail:s.missed.has(id)
+			? 'Disconnected · minimum points'
+			: i===0
+			  ? detail
+			  : (id===s.fakeId?'Fake Artist':'Artist')
+		};
+	  });
+	}
+
   function finish(room:Room,winnerId:string,detail:string){const s=states.get(room);if(!s||s.finished)return;s.finished=true;s.phase='finished';clearTimer(s);const result=rows(room,winnerId,detail);emit(room,'fakeartist:reveal',{fakeId:s.fakeId,providerId:s.providerId,word:s.word,winnerId,detail,players:publicPlayers(room)});s.resolve(result);states.delete(room);}
   function beginVoting(room:Room){const s=states.get(room)!;clearTimer(s);s.phase='voting';s.votes.clear();s.turnEndsAt=0;emit(room,'fakeartist:voting',{players:publicPlayers(room),eligible:s.eligible,tieBreak:s.tieBreak});push(room);}
-  function nextDrawingTurn(room:Room){const s=states.get(room)!;clearTimer(s);if(s.turnIndex>=s.order.length){if(!s.tieBreak&&s.round<3){s.round++;s.turnIndex=0;emit(room,'fakeartist:round',{round:s.round,total:3});startTurn(room);}else beginVoting(room);return;}
-    s.turnId++;s.strokeStarted=false;s.strokeEnded=false;s.turnEndsAt=Date.now()+TURN_MS;const id=current(room);emit(room,'fakeartist:turn',{activePlayerId:id,turnId:s.turnId,turnEndsAt:s.turnEndsAt,serverNow:Date.now(),round:s.round,tieBreak:s.tieBreak});push(room);
-    const tid=s.turnId;s.timer=setTimeout(()=>{const live=states.get(room);if(live===s&&s.phase==='drawing'&&s.turnId===tid){emit(room,'fakeartist:turn-ended',{playerId:id,reason:'timeout'});s.turnIndex++;nextDrawingTurn(room);}},TURN_MS);
-  }
+  
+	function nextDrawingTurn(room:Room){
+	  const s=states.get(room)!;
+	  clearTimer(s);
+
+	  // Skip every offline player without waiting for their timer.
+	  while(
+		s.turnIndex<s.order.length &&
+		!player(room,s.order[s.turnIndex])?.online
+	  ){
+		s.turnIndex++;
+	  }
+
+	  if(s.turnIndex>=s.order.length){
+		if(!s.tieBreak&&s.round<3){
+		  s.round++;
+		  s.turnIndex=0;
+
+		  emit(room,'fakeartist:round',{
+			round:s.round,
+			total:3
+		  });
+
+		  startTurn(room);
+		}else{
+		  beginVoting(room);
+		}
+		return;
+	  }
+
+	  s.turnId++;
+	  s.strokeStarted=false;
+	  s.strokeEnded=false;
+	  s.turnEndsAt=Date.now()+TURN_MS;
+
+	  const id=current(room);
+
+	  emit(room,'fakeartist:turn',{
+		activePlayerId:id,
+		turnId:s.turnId,
+		turnEndsAt:s.turnEndsAt,
+		serverNow:Date.now(),
+		round:s.round,
+		tieBreak:s.tieBreak
+	  });
+
+	  push(room);
+
+	  const tid=s.turnId;
+
+	  s.timer=setTimeout(()=>{
+		const live=states.get(room);
+
+		if(
+		  live===s &&
+		  s.phase==='drawing' &&
+		  s.turnId===tid
+		){
+		  emit(room,'fakeartist:turn-ended',{
+			playerId:id,
+			reason:'timeout'
+		  });
+
+		  s.turnIndex++;
+		  nextDrawingTurn(room);
+		}
+	  },TURN_MS);
+	}
+
   function startTurn(room:Room){const s=states.get(room)!;if(s.order.length===0){beginVoting(room);return;}nextDrawingTurn(room);}
   function startTieBreak(room:Room,tied:string[]){const s=states.get(room)!;s.tieBreak=true;s.order=tied.slice();s.eligible=[...room.players.keys()];s.turnIndex=0;s.strokeStarted=false;emit(room,'fakeartist:tie-break',{players:tied.map(id=>({id,name:player(room,id)?.name,avatar:player(room,id)?.avatar}))});startTurn(room);}
-  function submitVote(room:Room,uid:string,target:string){const s=states.get(room);if(!s||s.phase!=='voting'||s.votes.has(uid)||!s.eligible.includes(uid)||!s.eligible.includes(target))return;
-    s.votes.set(uid,target);emit(room,'fakeartist:vote-count',{count:s.votes.size,total:s.eligible.length});if(s.votes.size<s.eligible.length)return;
-    const counts=new Map<string,number>();for(const v of s.votes.values())counts.set(v,(counts.get(v)||0)+1);const high=Math.max(...counts.values());const tied=[...counts].filter(([,n])=>n===high).map(([id])=>id);
-    if(tied.length>1){startTieBreak(room,tied);return;}
-    const suspect=tied[0];if(suspect!==s.fakeId){finish(room,s.fakeId,'The group voted for the wrong player. Fake Artist wins!');return;}
-    s.phase='guessing';emit(room,'fakeartist:guess',{fakeId:s.fakeId,providerId:s.providerId,word:null});push(room);
+  
+function resolveVotes(room:Room){
+  const s=states.get(room);
+
+  if(!s||s.phase!=='voting')return;
+
+  const counts=new Map<string,number>();
+
+  for(const vote of s.votes.values()){
+    counts.set(vote,(counts.get(vote)||0)+1);
   }
+
+  if(counts.size===0){
+    finish(room,s.fakeId,'No eligible votes remain.');
+    return;
+  }
+
+  const high=Math.max(...counts.values());
+
+  const tied=[...counts]
+    .filter(([,n])=>n===high)
+    .map(([id])=>id);
+
+  if(tied.length>1){
+    startTieBreak(
+      room,
+      tied.filter(id=>player(room,id)?.online)
+    );
+    return;
+  }
+
+  const suspect=tied[0];
+
+  if(suspect!==s.fakeId){
+    finish(room,s.fakeId,'The group voted for the wrong player. Fake Artist wins!');
+    return;
+  }
+
+  // If the actual Fake Artist is already disconnected,
+  // the remaining artists win without waiting for a guess.
+  if(!player(room,s.fakeId)?.online){
+    finish(room,s.providerId,'Fake Artist disconnected. Artists win!');
+    return;
+  }
+
+  s.phase='guessing';
+
+  emit(room,'fakeartist:guess',{
+    fakeId:s.fakeId,
+    providerId:s.providerId,
+    word:null
+  });
+
+  push(room);
+}
+
+  
+function submitVote(room:Room,uid:string,target:string){
+  const s=states.get(room);
+
+  if(
+    !s ||
+    s.phase!=='voting' ||
+    s.votes.has(uid) ||
+    !s.eligible.includes(uid) ||
+    !s.eligible.includes(target) ||
+    !player(room,uid)?.online ||
+    !player(room,target)?.online
+  )return;
+
+  s.votes.set(uid,target);
+
+  emit(room,'fakeartist:vote-count',{
+    count:s.votes.size,
+    total:s.eligible.length
+  });
+
+  if(s.votes.size>=s.eligible.length){
+    resolveVotes(room);
+  }
+}
+
+
+function handleDisconnect(room:Room,uid:string){
+  const s=states.get(room);
+
+  if(!s||s.finished)return;
+
+  s.missed.add(uid);
+
+  // Remove this player from all future drawing turns.
+  s.eligible=s.eligible.filter(id=>id!==uid);
+  s.votes.delete(uid);
+
+  if(s.phase==='drawing'){
+    if(current(room)===uid){
+      clearTimer(s);
+
+      emit(room,'fakeartist:turn-ended',{
+        playerId:uid,
+        reason:'disconnected'
+      });
+
+      s.turnIndex++;
+      nextDrawingTurn(room);
+    }else{
+      push(room);
+    }
+
+    return;
+  }
+
+  if(s.phase==='voting'){
+    emit(room,'fakeartist:vote-count',{
+      count:s.votes.size,
+      total:s.eligible.length
+    });
+
+    if(s.votes.size>=s.eligible.length){
+      resolveVotes(room);
+    }else{
+      push(room);
+    }
+
+    return;
+  }
+
+  if(s.phase==='guessing'&&uid===s.fakeId){
+    finish(room,s.providerId,'Fake Artist disconnected. Artists win!');
+    return;
+  }
+
+  push(room);
+}
+
+
   function handle(room:Room,uid:string,input:any){const s=states.get(room);if(!s||s.finished)return;
     const reject=(reason:string)=>{const p=player(room,uid);if(p?.sock)io.to(p.sock).emit('fakeartist:error',{message:reason});};
     if(input?.type==='fakeartist:vote'){submitVote(room,uid,String(input.target||''));return;}
@@ -51,9 +275,13 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
     if(input.type==='fakeartist:stroke-end'){if(!s.strokeStarted||s.strokeEnded){reject('No active stroke was found for this turn.');return;}s.strokeEnded=true;clearTimer(s);emit(room,'fakeartist:turn-ended',{playerId:uid,reason:'drawn'});s.turnIndex++;nextDrawingTurn(room);}
   }
   async function play(room:Room):Promise<any[]>{const ids=[...room.players.keys()];if(ids.length<3)throw new Error('Fake Artist needs at least 3 players');emit(room,'game:intro',{game:'fakeartist'});await sleep(2500);for(let n=3;n>0;n--){emit(room,'game:countdown',{game:'fakeartist',n});await sleep(1000);}
-    const providerIndex=randomInt(ids.length);const fakeIndex=(providerIndex+1+randomInt(ids.length-1))%ids.length;const providerId=ids[providerIndex];const fakeId=ids[fakeIndex];const word=WORDS[randomInt(WORDS.length)];const s:FAState={phase:'drawing',providerId,fakeId,word,order:ids.slice(),eligible:ids.slice(),round:1,tieBreak:false,turnIndex:0,turnId:0,turnEndsAt:0,strokeStarted:false,strokeEnded:false,votes:new Map(),guessSubmitted:false,resolve:()=>{},finished:false};states.set(room,s);
+    const providerIndex=randomInt(ids.length);const fakeIndex=(providerIndex+1+randomInt(ids.length-1))%ids.length;const providerId=ids[providerIndex];const fakeId=ids[fakeIndex];const word=WORDS[randomInt(WORDS.length)];const s:FAState={phase:'drawing',providerId,fakeId,word,order:ids.slice(),eligible:ids.slice(),round:1,tieBreak:false,turnIndex:0,turnId:0,turnEndsAt:0,strokeStarted:false,strokeEnded:false,votes:new Map(),guessSubmitted:false,resolve:()=>{},finished:false,missed:new Set()};states.set(room,s);
     emit(room,'fakeartist:start',{players:publicPlayers(room),round:1,totalRounds:3});for(const p of room.players.values())if(p.sock)io.to(p.sock).emit('fakeartist:role',{role:p.id===fakeId?'fake':p.id===providerId?'provider':'artist',word:p.id===fakeId?null:word,providerId});
     return new Promise(resolve=>{s.resolve=resolve;startTurn(room);});
   }
-  return {play,handleInput:handle};
+  return {
+	  play,
+	  handleInput:handle,
+	  handleDisconnect
+	};
 }

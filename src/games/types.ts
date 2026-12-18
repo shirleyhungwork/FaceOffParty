@@ -15,6 +15,7 @@ export type StandardGameController = {
   handleInput(round: StandardRound, uid: string, type: string): void;
 };
 
+
 export function createRound(game: string): StandardRound {
   return {
     game,
@@ -28,3 +29,4 @@ export function createRound(game: string): StandardRound {
     missed: new Set(),
   };
 }
+

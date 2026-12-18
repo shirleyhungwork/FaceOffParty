@@ -190,6 +190,73 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
 
 	  push(room);
 	}
+	
+  
+	function handleDisconnect(room: Room, playerId: string) {
+	  const state = room.tab7;
+
+	  if (!state || state.finished) return;
+
+	  state.missed.add(playerId);
+
+	  const index = state.active.indexOf(playerId);
+
+	  // Already eliminated or not participating.
+	  if (index === -1) {
+		push(room);
+		return;
+	  }
+
+	  const wasCurrentPlayer = state.currentPlayerId === playerId;
+
+	  if (wasCurrentPlayer && state.timer) {
+		clearTimeout(state.timer);
+		state.timer = undefined;
+	  }
+
+	  state.active = state.active.filter(id => id !== playerId);
+
+	  if (!state.eliminated.includes(playerId)) {
+		state.eliminated.push(playerId);
+	  }
+
+	  const player = room.players.get(playerId);
+
+	  state.eliminationInfo.set(playerId, {
+		round: state.round,
+		reason: 'disconnected',
+		number: state.number,
+	  });
+
+	  io.to(room.code).emit('tab7:event', {
+		type: 'foul',
+		playerId,
+		name: player?.name || 'Player',
+		reason: 'disconnected',
+		number: state.number,
+		round: state.round,
+	  });
+
+	  push(room);
+
+	  if (state.active.length <= 1) {
+		finish(room);
+		return;
+	  }
+
+	  // Only advance the turn if the disconnected player
+	  // was the one currently expected to act.
+	  if (wasCurrentPlayer) {
+		state.turnId++;
+
+		// Select the next remaining player immediately.
+		state.currentPlayerId =
+		  state.active[Math.min(index, state.active.length - 1)];
+
+		startTurn(room);
+	  }
+	}
+
 
   function handleInput(room: Room, uid: string, input: Tab7Input) {
     const state = room.tab7;
@@ -256,6 +323,7 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
         paused: false,
         finished: false,
         resolve,
+		missed: new Set(),
       };
       room.tab7 = state;
       startTurn(room);
