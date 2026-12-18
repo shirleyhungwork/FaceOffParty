@@ -119,6 +119,7 @@ function connectSocket(onConnected){
   socket.on('fakeartist:guess',data=>fakeArtistGuess(data));
   socket.on('fakeartist:judge',data=>fakeArtistJudge(data));
   socket.on('fakeartist:reveal',data=>fakeArtistReveal(data));
+  socket.on('fakeartist:error',data=>fakeArtistError(data));
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
 }

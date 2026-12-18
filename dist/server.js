@@ -18,6 +18,7 @@ const tab7_1 = require("./games/tab7");
 const quickdraw_1 = require("./games/quickdraw");
 const tapfrenzy_1 = require("./games/tapfrenzy");
 const perfectfive_1 = require("./games/perfectfive");
+const fakeartist_1 = require("./games/fakeartist");
 const registry_1 = require("./games/registry");
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
 const SECRET = process.env.JWT_SECRET || '';
@@ -126,6 +127,7 @@ const tab7Game = (0, tab7_1.createTab7Game)({ io, sleep, points: POINTS, turnMs:
 const quickDrawGame = (0, quickdraw_1.createQuickDrawGame)({ io, sleep, randomInt: crypto_1.randomInt });
 const tapFrenzyGame = (0, tapfrenzy_1.createTapFrenzyGame)({ io, sleep, randomInt: crypto_1.randomInt });
 const perfectFiveGame = (0, perfectfive_1.createPerfectFiveGame)({ io, sleep, randomInt: crypto_1.randomInt });
+const fakeArtistGame = (0, fakeartist_1.createFakeArtistGame)({ io, sleep, randomInt: crypto_1.randomInt, points: POINTS });
 const standardGames = { quickdraw: quickDrawGame, tapfrenzy: tapFrenzyGame, perfectfive: perfectFiveGame };
 async function expireRoomIfEmpty(r) {
     // Keep the room if at least one player is still connected.
@@ -207,8 +209,10 @@ io.on('connection', s => {
         const r = rooms.get(s.data.code);
         if (!r || r.hostId !== uid)
             return cb?.({ error: 'not_host' });
-        if (r.state !== 'lobby' || [...r.players.values()].filter(p => p.online).length < 2)
-            return cb?.({ error: 'need_2_players' });
+        if (r.state !== 'lobby')
+            return cb?.({ error: 'in_progress' });
+        if ([...r.players.values()].filter(p => p.online).length < 3)
+            return cb?.({ error: 'need_3_players' });
         cb?.({ ok: true });
         session(r).catch(console.error);
     });
@@ -216,6 +220,10 @@ io.on('connection', s => {
         const r = rooms.get(s.data.code);
         if (!r)
             return;
+        if (e?.type?.startsWith('fakeartist:')) {
+            fakeArtistGame.handleInput(r, uid, e);
+            return;
+        }
         if (r.tab7) {
             tab7Game.handleInput(r, uid, e);
             return;
@@ -250,6 +258,15 @@ async function session(r) {
     push(r);
     const log = [];
     for (const g of GAMES) {
+        if (g === 'fakeartist') {
+            const rows = await fakeArtistGame.play(r);
+            rows.forEach(x => { const p = r.players.get(x.id); if (p)
+                p.total += x.points; });
+            log.push({ g, rows });
+            io.to(r.code).emit('game:result', { game: g, results: rows, totals: snap(r).players });
+            await sleep(6000);
+            continue;
+        }
         if (g === 'tab7') {
             const rows = await tab7Game.play(r);
             rows.forEach(x => { const p = r.players.get(x.id); if (p)

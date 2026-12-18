@@ -39,12 +39,16 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
     s.phase='guessing';emit(room,'fakeartist:guess',{fakeId:s.fakeId,providerId:s.providerId,word:null});push(room);
   }
   function handle(room:Room,uid:string,input:any){const s=states.get(room);if(!s||s.finished)return;
+    const reject=(reason:string)=>{const p=player(room,uid);if(p?.sock)io.to(p.sock).emit('fakeartist:error',{message:reason});};
     if(input?.type==='fakeartist:vote'){submitVote(room,uid,String(input.target||''));return;}
     if(input?.type==='fakeartist:guess'&&s.phase==='guessing'&&uid===s.fakeId){const guess=String(input.word||'').trim().slice(0,60);if(!guess)return;const correct=guess.toLocaleLowerCase()===s.word.toLocaleLowerCase();emit(room,'fakeartist:guess-result',{guess,correct,word:s.word});finish(room,correct?s.fakeId:s.providerId,correct?'Fake Artist guessed the word!':'Fake Artist guessed incorrectly. Artists win!');return;}
-    if(s.phase!=='drawing'||uid!==current(room)||Number(input?.turnId)!==s.turnId)return;
-    if(input.type==='fakeartist:stroke-start'){if(s.strokeStarted)return;s.strokeStarted=true;emit(room,'fakeartist:stroke-start',{playerId:uid,turnId:s.turnId});return;}
-    if(input.type==='fakeartist:stroke-points'){if(!s.strokeStarted||s.strokeEnded)return;const pts=Array.isArray(input.points)?input.points.slice(0,160).map((p:any)=>({x:Math.max(0,Math.min(1,Number(p.x)||0)),y:Math.max(0,Math.min(1,Number(p.y)||0))})):[];if(pts.length)emit(room,'fakeartist:stroke-points',{playerId:uid,turnId:s.turnId,points:pts});return;}
-    if(input.type==='fakeartist:stroke-end'){if(!s.strokeStarted||s.strokeEnded)return;s.strokeEnded=true;clearTimer(s);emit(room,'fakeartist:turn-ended',{playerId:uid,reason:'drawn'});s.turnIndex++;nextDrawingTurn(room);}
+    if(!input?.type?.startsWith('fakeartist:stroke-'))return;
+    if(s.phase!=='drawing'){reject('Drawing is closed. Please wait for the next phase.');return;}
+    if(uid!==current(room)){reject('It is not your turn to draw yet.');return;}
+    if(Number(input?.turnId)!==s.turnId){reject('Your drawing turn has changed. Please wait for your next turn.');return;}
+    if(input.type==='fakeartist:stroke-start'){if(s.strokeStarted){reject('You have already started your one stroke this turn.');return;}s.strokeStarted=true;emit(room,'fakeartist:stroke-start',{playerId:uid,turnId:s.turnId});return;}
+    if(input.type==='fakeartist:stroke-points'){if(!s.strokeStarted||s.strokeEnded){reject('Start a new stroke only when your turn begins.');return;}const pts=Array.isArray(input.points)?input.points.slice(0,160).map((p:any)=>({x:Math.max(0,Math.min(1,Number(p.x)||0)),y:Math.max(0,Math.min(1,Number(p.y)||0))})):[];if(pts.length)emit(room,'fakeartist:stroke-points',{playerId:uid,turnId:s.turnId,points:pts});return;}
+    if(input.type==='fakeartist:stroke-end'){if(!s.strokeStarted||s.strokeEnded){reject('No active stroke was found for this turn.');return;}s.strokeEnded=true;clearTimer(s);emit(room,'fakeartist:turn-ended',{playerId:uid,reason:'drawn'});s.turnIndex++;nextDrawingTurn(room);}
   }
   async function play(room:Room):Promise<any[]>{const ids=[...room.players.keys()];if(ids.length<3)throw new Error('Fake Artist needs at least 3 players');emit(room,'game:intro',{game:'fakeartist'});await sleep(2500);for(let n=3;n>0;n--){emit(room,'game:countdown',{game:'fakeartist',n});await sleep(1000);}
     const providerIndex=randomInt(ids.length);const fakeIndex=(providerIndex+1+randomInt(ids.length-1))%ids.length;const providerId=ids[providerIndex];const fakeId=ids[fakeIndex];const word=WORDS[randomInt(WORDS.length)];const s:FAState={phase:'drawing',providerId,fakeId,word,order:ids.slice(),eligible:ids.slice(),round:1,tieBreak:false,turnIndex:0,turnId:0,turnEndsAt:0,strokeStarted:false,strokeEnded:false,votes:new Map(),guessSubmitted:false,resolve:()=>{},finished:false};states.set(room,s);
