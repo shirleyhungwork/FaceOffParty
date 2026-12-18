@@ -1,7 +1,13 @@
 import type { Player, Room } from '../gameTypes';
 
 type Point = { x: number; y: number };
-type Phase = 'drawing' | 'voting' | 'guessing' | 'finished';
+type Phase =
+  | 'topic'
+  | 'drawing'
+  | 'voting'
+  | 'guessing'
+  | 'judging'
+  | 'finished';
 type FAState = {
   phase: Phase; providerId: string; fakeId: string; word: string;
   order: string[]; eligible: string[]; round: number; tieBreak: boolean;
@@ -23,6 +29,36 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
   function snapshot(room:Room, uid?:string){const s=states.get(room)!;return {phase:s.phase,round:s.round,tieBreak:s.tieBreak,turnId:s.turnId,activePlayerId:current(room),turnEndsAt:s.turnEndsAt,serverNow:Date.now(),players:publicPlayers(room),eligible:s.eligible,hasVoted:s.votes.has(uid||''),role:uid===s.fakeId?'fake':uid===s.providerId?'provider':'artist',word:uid===s.fakeId?null:s.word,providerId:s.providerId};}
   function push(room:Room){const s=states.get(room)!;for(const p of room.players.values()) if(p.sock) io.to(p.sock).emit('fakeartist:update',snapshot(room,p.id));}
   function clearTimer(s:FAState){if(s.timer)clearTimeout(s.timer);s.timer=undefined;}
+  
+  function beginDrawing(room: Room, s: FAState, word: string) {
+  clearTimer(s);
+
+  s.word = word.trim();
+  s.phase = 'drawing';
+
+  emit(room, 'fakeartist:start', {
+    players: publicPlayers(room),
+    round: 1,
+    totalRounds: 3
+  });
+
+  for (const p of room.players.values()) {
+    if (!p.sock) continue;
+
+    io.to(p.sock).emit('fakeartist:role', {
+      role:
+        p.id === s.fakeId
+          ? 'fake'
+          : p.id === s.providerId
+            ? 'provider'
+            : 'artist',
+      word: p.id === s.fakeId ? null : s.word,
+      providerId: s.providerId
+    });
+  }
+
+  startTurn(room);
+}
   
 	function rows(room:Room,winnerId:string,detail:string){
 	  const s=states.get(room)!;
@@ -289,23 +325,256 @@ function handleDisconnect(room:Room,uid:string){
 }
 
 
-  function handle(room:Room,uid:string,input:any){const s=states.get(room);if(!s||s.finished)return;
-    const reject=(reason:string)=>{const p=player(room,uid);if(p?.sock)io.to(p.sock).emit('fakeartist:error',{message:reason});};
-    if(input?.type==='fakeartist:vote'){submitVote(room,uid,String(input.target||''));return;}
-    if(input?.type==='fakeartist:guess'&&s.phase==='guessing'&&uid===s.fakeId){const guess=String(input.word||'').trim().slice(0,60);if(!guess)return;const correct=guess.toLocaleLowerCase()===s.word.toLocaleLowerCase();emit(room,'fakeartist:guess-result',{guess,correct,word:s.word});finish(room,correct?s.fakeId:s.providerId,correct?'Fake Artist guessed the word!':'Fake Artist guessed incorrectly. Artists win!');return;}
-    if(!input?.type?.startsWith('fakeartist:stroke-'))return;
-    if(s.phase!=='drawing'){reject('Drawing is closed. Please wait for the next phase.');return;}
-    if(uid!==current(room)){reject('It is not your turn to draw yet.');return;}
-    if(Number(input?.turnId)!==s.turnId){reject('Your drawing turn has changed. Please wait for your next turn.');return;}
-    if(input.type==='fakeartist:stroke-start'){if(s.strokeStarted){reject('You have already started your one stroke this turn.');return;}s.strokeStarted=true;emit(room,'fakeartist:stroke-start',{playerId:uid,turnId:s.turnId});return;}
-    if(input.type==='fakeartist:stroke-points'){if(!s.strokeStarted||s.strokeEnded){reject('Start a new stroke only when your turn begins.');return;}const pts=Array.isArray(input.points)?input.points.slice(0,160).map((p:any)=>({x:Math.max(0,Math.min(1,Number(p.x)||0)),y:Math.max(0,Math.min(1,Number(p.y)||0))})):[];if(pts.length)emit(room,'fakeartist:stroke-points',{playerId:uid,turnId:s.turnId,points:pts});return;}
-    if(input.type==='fakeartist:stroke-end'){if(!s.strokeStarted||s.strokeEnded){reject('No active stroke was found for this turn.');return;}s.strokeEnded=true;clearTimer(s);emit(room,'fakeartist:turn-ended',{playerId:uid,reason:'drawn'});s.turnIndex++;nextDrawingTurn(room);}
+  function handle(room: Room, uid: string, input: any) {
+  const s = states.get(room);
+
+  if (!s || s.finished) return;
+
+  const reject = (reason: string) => {
+    const p = player(room, uid);
+
+    if (p?.sock) {
+      io.to(p.sock).emit('fakeartist:error', {
+        message: reason
+      });
+    }
+  };
+
+  // Host submits the secret word.
+  if (input?.type === 'fakeartist:topic') {
+    if (s.phase !== 'topic' || uid !== s.providerId) {
+      reject('Only the host can submit the secret word.');
+      return;
+    }
+
+    const word = String(input.word || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40);
+
+    if (!word) {
+      reject('Please enter a secret word.');
+      return;
+    }
+
+    beginDrawing(room, s, word);
+    return;
   }
-  async function play(room:Room):Promise<any[]>{const ids=[...room.players.keys()];if(ids.length<3)throw new Error('Fake Artist needs at least 3 players');emit(room,'game:intro',{game:'fakeartist'});await sleep(2500);for(let n=3;n>0;n--){emit(room,'game:countdown',{game:'fakeartist',n});await sleep(1000);}
-    const providerIndex=randomInt(ids.length);const fakeIndex=(providerIndex+1+randomInt(ids.length-1))%ids.length;const providerId=ids[providerIndex];const fakeId=ids[fakeIndex];const word=WORDS[randomInt(WORDS.length)];const s:FAState={phase:'drawing',providerId,fakeId,word,order:ids.slice(),eligible:ids.slice(),round:1,tieBreak:false,turnIndex:0,turnId:0,turnEndsAt:0,strokeStarted:false,strokeEnded:false,votes:new Map(),guessSubmitted:false,resolve:()=>{},finished:false,missed:new Set()};states.set(room,s);
-    emit(room,'fakeartist:start',{players:publicPlayers(room),round:1,totalRounds:3});for(const p of room.players.values())if(p.sock)io.to(p.sock).emit('fakeartist:role',{role:p.id===fakeId?'fake':p.id===providerId?'provider':'artist',word:p.id===fakeId?null:word,providerId});
-    return new Promise(resolve=>{s.resolve=resolve;startTurn(room);});
+
+  // Voting.
+  if (input?.type === 'fakeartist:vote') {
+    submitVote(room, uid, String(input.target || ''));
+    return;
   }
+
+  // Fake Artist submits a guess.
+  if (
+    input?.type === 'fakeartist:guess' &&
+    s.phase === 'guessing' &&
+    uid === s.fakeId
+  ) {
+    const guess = String(input.word || '')
+      .trim()
+      .slice(0, 60);
+
+    if (!guess || s.guessSubmitted) return;
+
+    s.guessSubmitted = true;
+    s.phase = 'judging';
+
+    const provider = player(room, s.providerId);
+
+    if (provider?.sock) {
+      io.to(provider.sock).emit('fakeartist:judge', {
+        guess
+      });
+    }
+
+    return;
+  }
+
+  // Host judges the Fake Artist's guess.
+  if (
+    input?.type === 'fakeartist:judge' &&
+    s.phase === 'judging' &&
+    uid === s.providerId &&
+    typeof input.correct === 'boolean'
+  ) {
+    const correct = input.correct;
+
+    finish(
+      room,
+      correct ? s.fakeId : s.providerId,
+      correct
+        ? 'Fake Artist guessed the word! Fake Artist wins!'
+        : 'Fake Artist guessed incorrectly. Artists win!'
+    );
+
+    return;
+  }
+
+  // Drawing actions.
+  if (!input?.type?.startsWith('fakeartist:stroke-')) return;
+
+  if (s.phase !== 'drawing') {
+    reject('Drawing is closed. Please wait for the next phase.');
+    return;
+  }
+
+  if (uid !== current(room)) {
+    reject('It is not your turn to draw yet.');
+    return;
+  }
+
+  if (Number(input?.turnId) !== s.turnId) {
+    reject('Your drawing turn has changed.');
+    return;
+  }
+
+  if (input.type === 'fakeartist:stroke-start') {
+    if (s.strokeStarted) {
+      reject('You have already started your stroke.');
+      return;
+    }
+
+    s.strokeStarted = true;
+
+    emit(room, 'fakeartist:stroke-start', {
+      playerId: uid,
+      turnId: s.turnId
+    });
+
+    return;
+  }
+
+  if (input.type === 'fakeartist:stroke-points') {
+    if (!s.strokeStarted || s.strokeEnded) {
+      reject('No active stroke was found.');
+      return;
+    }
+
+    const pts = Array.isArray(input.points)
+      ? input.points.slice(0, 160).map((p: any) => ({
+          x: Math.max(0, Math.min(1, Number(p.x) || 0)),
+          y: Math.max(0, Math.min(1, Number(p.y) || 0))
+        }))
+      : [];
+
+    if (pts.length) {
+      emit(room, 'fakeartist:stroke-points', {
+        playerId: uid,
+        turnId: s.turnId,
+        points: pts
+      });
+    }
+
+    return;
+  }
+
+  if (input.type === 'fakeartist:stroke-end') {
+    if (!s.strokeStarted || s.strokeEnded) {
+      reject('No active stroke was found.');
+      return;
+    }
+
+    s.strokeEnded = true;
+    clearTimer(s);
+
+    emit(room, 'fakeartist:turn-ended', {
+      playerId: uid,
+      reason: 'drawn'
+    });
+
+    s.turnIndex++;
+    nextDrawingTurn(room);
+  }
+}
+  async function play(room: Room): Promise<any[]> {
+  const ids = [...room.players.keys()];
+
+  if (ids.length < 3) {
+    throw new Error('Fake Artist needs at least 3 players');
+  }
+
+  emit(room, 'game:intro', { game: 'fakeartist' });
+  await sleep(2500);
+
+  for (let n = 3; n > 0; n--) {
+    emit(room, 'game:countdown', {
+      game: 'fakeartist',
+      n
+    });
+    await sleep(1000);
+  }
+
+  const providerId = room.hostId;
+  const possibleFakes = ids.filter(id => id !== providerId);
+
+  const fakeId =
+    possibleFakes[randomInt(possibleFakes.length)];
+
+  const fallbackWord = WORDS[randomInt(WORDS.length)];
+
+  const s: FAState = {
+    phase: 'topic',
+    providerId,
+    fakeId,
+    word: '',
+    order: ids.slice(),
+    eligible: ids.slice(),
+    round: 1,
+    tieBreak: false,
+    turnIndex: 0,
+    turnId: 0,
+    turnEndsAt: 0,
+    strokeStarted: false,
+    strokeEnded: false,
+    votes: new Map(),
+    guessSubmitted: false,
+    resolve: () => {},
+    finished: false,
+    missed: new Set()
+  };
+
+  states.set(room, s);
+
+  return new Promise(resolve => {
+    s.resolve = resolve;
+
+    // Create the board for everyone.
+    emit(room, 'fakeartist:start', {
+      players: publicPlayers(room),
+      round: 1,
+      totalRounds: 3
+    });
+
+    // Host gets 60 seconds to enter the actual secret word.
+    const host = player(room, providerId);
+
+    if (host?.sock) {
+      io.to(host.sock).emit('fakeartist:topic', {
+        endsAt: Date.now() + 60_000,
+        seconds: 60
+      });
+    }
+
+    // Everyone else waits.
+    for (const p of room.players.values()) {
+      if (p.id !== providerId && p.sock) {
+        io.to(p.sock).emit('fakeartist:topic-wait', {
+          providerName: host?.name || 'Host'
+        });
+      }
+    }
+
+    // Fallback prevents the game from getting stuck.
+    s.timer = setTimeout(() => {
+      if (states.get(room) !== s || s.phase !== 'topic') return;
+
+      beginDrawing(room, s, fallbackWord);
+    }, 60_000);
+  });
+}
   return {
 	  play,
 	  handleInput:handle,

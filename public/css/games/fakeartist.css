@@ -57,3 +57,24 @@
   vertical-align: middle;
   border: 1px solid #777;
 }
+
+/* Dark input with light text for Fake Artist */
+.fa-shell input {
+  background: #29243d;
+  color: #ffffff;
+  border: 2px solid #a99bd6;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 17px;
+  caret-color: #ffffff;
+}
+
+.fa-shell input::placeholder {
+  color: #c5bddb;
+  opacity: 1;
+}
+
+.fa-shell input:focus {
+  outline: 2px solid #a78bfa;
+  border-color: #a78bfa;
+}

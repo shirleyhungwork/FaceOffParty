@@ -138,6 +138,8 @@ function connectSocket(onConnected){
   socket.on('tab7:event',data=>tab7Event(data));
   socket.on('fakeartist:start',data=>fakeArtistStart(data));
   socket.on('fakeartist:role',data=>fakeArtistRole(data));
+  socket.on('fakeartist:topic', data => fakeArtistTopic(data));
+  socket.on('fakeartist:topic-wait', data => fakeArtistTopicWait(data));
   socket.on('fakeartist:update',data=>fakeArtistUpdate(data));
   socket.on('fakeartist:turn',data=>fakeArtistTurn(data));
   socket.on('fakeartist:stroke-start',data=>fakeArtistStrokeStart(data));

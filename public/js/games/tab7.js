@@ -130,14 +130,16 @@ function renderTab7(){
 
     <div class="tab7-actions">
       <button id="tab7Call"
-        onclick="tab7Action('call')"
+		style="touch-action:manipulation"
+		onpointerdown="tab7Action('call',event)"
         ${!myTurn||submitted?'disabled':''}>
         CALL NUMBER
       </button>
 
       <button id="tab7Clap"
-        class="clap"
-        onclick="tab7Action('clap')"
+		class="clap"
+		style="touch-action:manipulation"
+		onpointerdown="tab7Action('clap',event)"
         ${!myTurn||submitted?'disabled':''}>
         👏 CLAP
       </button>
@@ -184,24 +186,30 @@ function renderTab7(){
 }
 
 
-function tab7Action(action){
-  const s=tab7State;
+function tab7Action(action, event) {
+  if (event) {
+    event.preventDefault();
+  }
 
-  if(!socket||!s)return;
-  if(s.activePlayerId!==uid)return;
-  if(tab7SubmittedTurnId===s.turnId)return;
+  const s = tab7State;
 
-  tab7SubmittedTurnId=s.turnId;
+  if (!socket || !s) return;
+  if (s.activePlayerId !== uid) return;
+  if (tab7SubmittedTurnId === s.turnId) return;
 
-  const call=$('#tab7Call');
-  const clap=$('#tab7Clap');
+  tab7SubmittedTurnId = s.turnId;
 
-  if(call)call.disabled=true;
-  if(clap)clap.disabled=true;
+  const call = $('#tab7Call');
+  const clap = $('#tab7Clap');
 
-  socket.emit('input',{
-    type:action==='call'?'tab7:call':'tab7:clap',
-    turnId:s.turnId
+  if (call) call.disabled = true;
+  if (clap) clap.disabled = true;
+
+  socket.emit('input', {
+    type: action === 'call'
+      ? 'tab7:call'
+      : 'tab7:clap',
+    turnId: s.turnId
   });
 }
 

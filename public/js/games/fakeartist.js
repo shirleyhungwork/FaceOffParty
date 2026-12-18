@@ -162,9 +162,105 @@ function faTieBreak(data){faMessage('Tie! Only the tied players will draw one mo
 function faGuess(data){faState.phase='guessing';const controls=document.querySelector('#faControls');if(uid===data.fakeId){faMessage('You were identified! Guess the secret word to steal the win.');if(controls)controls.innerHTML='<input id="faGuess" maxlength="60" placeholder="Your guess"><button onclick="faSubmitGuess()">Submit guess</button>';}
 else if(uid===data.providerId){faMessage('The Fake Artist is guessing. You will judge their answer.');if(controls)controls.innerHTML='<p>Wait for the guess, then judge it.</p>';}}
 function faSubmitGuess(){const word=document.querySelector('#faGuess')?.value.trim();if(word)faSend({type:'fakeartist:guess',word});const c=document.querySelector('#faControls');if(c)c.innerHTML='<p>Waiting for the answer provider…</p>';}
-function faJudge(data){if(uid!==data.providerId)return;const c=document.querySelector('#faControls');faMessage(`The Fake Artist guessed: <b>${esc(data.guess)}</b>. Is it correct?`);if(c)c.innerHTML=`<button onclick="faJudgeAnswer(true,'${esc(data.guess).replace(/'/g,"\\'")}')">Correct</button><button class="secondary" onclick="faJudgeAnswer(false,'${esc(data.guess).replace(/'/g,"\\'")}')">Incorrect</button>`;}
-function faJudgeAnswer(correct,guess){faSend({type:'fakeartist:judge',correct,guess});const c=document.querySelector('#faControls');if(c)c.innerHTML='<p>Judgment submitted.</p>';}
+function faJudge(data) {
+  if (uid !== faState?.providerId) return;
+
+  const c = document.querySelector('#faControls');
+
+  faMessage(
+    `The Fake Artist guessed: <b>${esc(data.guess)}</b>. Is the answer correct?`
+  );
+
+  if (c) {
+    c.innerHTML = `
+      <button onclick="faJudgeAnswer(true)">Correct</button>
+      <button class="secondary" onclick="faJudgeAnswer(false)">Incorrect</button>
+    `;
+  }
+}
+
+function faJudgeAnswer(correct) {
+  faSend({
+    type: 'fakeartist:judge',
+    correct
+  });
+
+  const c = document.querySelector('#faControls');
+
+  if (c) {
+    c.innerHTML = '<p>Judgment submitted. Waiting for results…</p>';
+  }
+}
 function faReveal(data){faRevealData=data;clearInterval(faTurnTimer);faState.phase='finished';faMessage(`The Fake Artist was <b>${esc((data.players||[]).find(p=>p.id===data.fakeId)?.name||'Unknown')}</b>. Secret word: <b>${esc(data.word)}</b><br>${esc(data.detail)}`);const c=document.querySelector('#faControls');if(c)c.innerHTML='';}
+
+function fakeArtistTopic(data) {
+  const controls = document.querySelector('#faControls');
+
+  faMessage('You are the Answer Provider. Choose the secret word.');
+
+  if (!controls) return;
+
+  controls.innerHTML = `
+    <h3>Choose the secret word</h3>
+    <p>Enter a word for the Real Artists. The Fake Artist will not see it.</p>
+    <input
+      id="faTopicInput"
+      maxlength="40"
+      placeholder="Enter secret word"
+      autocomplete="off"
+    >
+    <button onclick="faSubmitTopic()">Submit word</button>
+    <div id="faTopicTimer" class="fa-timer">60s</div>
+  `;
+
+  clearInterval(faTurnTimer);
+
+  faTurnTimer = setInterval(() => {
+    const left = Math.max(
+      0,
+      Math.ceil((data.endsAt - Date.now()) / 1000)
+    );
+
+    const timer = document.querySelector('#faTopicTimer');
+
+    if (timer) timer.textContent = `${left}s`;
+  }, 250);
+}
+
+function fakeArtistTopicWait(data) {
+  faMessage(
+    `${esc(data.providerName)} is choosing the secret word. Please wait…`
+  );
+
+  const controls = document.querySelector('#faControls');
+
+  if (controls) {
+    controls.innerHTML = '<p>Waiting for the host to choose a word…</p>';
+  }
+}
+
+function faSubmitTopic() {
+  const input = document.querySelector('#faTopicInput');
+  const word = input?.value.trim();
+
+  if (!word) {
+    faMessage('Please enter a secret word.');
+    return;
+  }
+
+  faSend({
+    type: 'fakeartist:topic',
+    word
+  });
+
+  clearInterval(faTurnTimer);
+
+  const controls = document.querySelector('#faControls');
+
+  if (controls) {
+    controls.innerHTML = '<p>Word submitted. The game is starting…</p>';
+  }
+}
 
 function fakeArtistStart(data){
   faStart(data);
