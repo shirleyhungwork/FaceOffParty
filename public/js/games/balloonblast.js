@@ -127,7 +127,7 @@ function bbRender() {
       <div class="bb-turn">
         ${
           me
-            ? '<strong>It's your turn!</strong>'
+            ? "<strong>It's your turn!</strong>"
             : `Waiting for ${
                 esc(
                   bbState.players?.find(
