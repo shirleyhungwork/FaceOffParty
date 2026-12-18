@@ -69,12 +69,42 @@ function landing(message=''){
 }
 function chooseMode(mode){selectedMode=mode;landing();}
 function getName(id){return ($('#'+id)?.value||'').trim().slice(0,16);}
+async function restoreIdentity(){
+  if(!token||!uid||!playerName){
+    throw new Error('No saved player identity.');
+  }
+
+  const data=await api('/api/auth/restore',{
+    method:'POST',
+    body:JSON.stringify({
+      token,
+      name:playerName
+    })
+  });
+
+  token=data.token;
+  uid=data.uid;
+  playerName=data.name;
+
+  saveIdentity();
+
+  return data;
+}
+
 async function guest(name){
   if(!name)throw new Error('Please enter your player name.');
 
-  // Reuse the existing identity if the name is unchanged.
+  // Reuse and renew the saved identity if the name is unchanged.
   if(token&&uid&&playerName===name){
-    return {token,uid,name:playerName};
+    try{
+      await restoreIdentity();
+      return {token,uid,name:playerName};
+    }catch(e){
+      console.warn('Saved identity could not be restored. Creating a new one.',e);
+
+      token='';
+      uid='';
+    }
   }
 
   const data=await api('/api/auth/guest',{
@@ -158,31 +188,102 @@ function roomError(code){
 }
 function renderLobby(){
   if(!roomSnapshot)return;
-  const r=roomSnapshot,players=r.players||[];
+
+  const r=roomSnapshot;
+  const players=r.players||[];
+  const onlineCount=players.filter(p=>p.online).length;
   const area=$('#lobbyArea');
-  const body=`<div class="panel"><h2>Room ${esc(r.code)}</h2><p>${r.mode==='online'?'🌐 Online':'🎉 In-person'} · ${players.length}/${r.max} players</p>
-    <div class="players">${players.map(p=>`<div class="player"><span>${esc(p.avatar)} ${esc(p.name)} ${p.id===r.hostId?'👑':''}</span><small><span class="status ${p.online?'online':''}"></span>${p.online?'Connected':'Waiting'}</small></div>`).join('')}</div>
-    <p class="muted">${players.length<3?'Waiting for at least two more players…':'Everyone is here? The host can start.'}</p>
-    ${isHost?`<button onclick="startGame()" ${players.length<3?'disabled':''}>Start party</button>`:''}
-    <button class="secondary" onclick="copyRoomCode()">Copy room code</button>
-    <button class="secondary" onclick="leaveRoom()">Leave room</button>
-    </div>`;
-  if(area){area.innerHTML=body;}else{
-    show(`<div class="big">🎉</div><h1>Party lobby</h1>${body}<p id="toast"></p>`);
+
+  const body=`
+    <div class="panel">
+      <h2>Room ${esc(r.code)}</h2>
+
+      <p>
+        ${r.mode==='online'?'🌐 Online':'🎉 In-person'}
+        · ${players.length}/${r.max} players
+        · ${onlineCount} connected
+      </p>
+
+      <div class="players">
+        ${players.map(p=>`
+          <div class="player">
+            <span>
+              ${esc(p.avatar)} ${esc(p.name)}
+              ${p.id===r.hostId?'👑':''}
+            </span>
+
+            <small>
+              <span class="status ${p.online?'online':''}"></span>
+              ${p.online?'Connected':'Waiting to reconnect'}
+            </small>
+          </div>
+        `).join('')}
+      </div>
+
+      <p class="muted">
+        ${onlineCount<3
+          ?'Waiting for at least three connected players…'
+          :'Everyone is here? The host can start.'}
+      </p>
+
+      ${isHost
+        ?`<button onclick="startGame()" ${onlineCount<3?'disabled':''}>
+            Start party
+          </button>`
+        :''}
+
+      <button class="secondary" onclick="copyRoomCode()">
+        Copy room code
+      </button>
+
+      <button class="secondary" onclick="leaveRoom()">
+        Leave room
+      </button>
+    </div>
+  `;
+
+  if(area){
+    area.innerHTML=body;
+  }else{
+    show(`
+      <div class="big">🎉</div>
+      <h1>Party lobby</h1>
+      ${body}
+      <p id="toast"></p>
+    `);
   }
 }
 function copyRoomCode(){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(roomCode).then(()=>toast('Room code copied!')).catch(()=>toast('Room code: '+roomCode));else toast('Room code: '+roomCode);}
 function leaveRoom(){
   clearSavedRoom();
-  if(socket){
-    socket.disconnect();
-    socket=null;
+
+  const finish=()=>{
+    if(socket){
+      const oldSocket=socket;
+      socket=null;
+      oldSocket.disconnect();
+    }
+
+    roomSnapshot=null;
+    roomCode='';
+    isHost=false;
+
+    history.replaceState({},'',location.pathname);
+    landing();
+  };
+
+  if(socket?.connected&&roomCode){
+    socket.emit('room:leave',result=>{
+      if(!result?.ok){
+        toast(roomError(result?.error));
+        return;
+      }
+
+      finish();
+    });
+  }else{
+    finish();
   }
-  roomSnapshot=null;
-  roomCode='';
-  isHost=false;
-  history.replaceState({},'',location.pathname);
-  landing();
 }
 function startGame(){
   if(!socket)return;
@@ -271,44 +372,63 @@ function initBackdrop(){
 
 initBackdrop();
 loadIdentity();
+
 const inviteCode=new URLSearchParams(location.search).get('room');
 const savedRoom=localStorage.getItem(ROOM_KEY);
+
 landing();
-if(token&&uid&&playerName&&savedRoom){
 
-  roomCode=savedRoom.toUpperCase();
-  showingFinal=false;
+(async()=>{
+  // Renew the saved identity before attempting socket reconnection.
+  if(token&&uid&&playerName){
+    try{
+      await restoreIdentity();
+    }catch(e){
+      console.warn('Could not restore saved identity:',e);
 
-  show(`
-    <div class="big">🔄</div>
-    <h1>Rejoining room</h1>
-    <div class="code">${esc(roomCode)}</div>
-    <p>Restoring your player identity...</p>
-    <div id="lobbyArea"><p>Connecting...</p></div>
-    <p id="toast"></p>
-  `);
+      // Keep the saved player name so the player can create
+      // a replacement identity without manually clearing storage.
+      token='';
+      uid='';
+    }
+  }
 
-  connectSocket(()=>{
-    socket.emit('room:join',roomCode,result=>{
+  if(token&&uid&&playerName&&savedRoom){
 
-      if(!result?.ok){
-        clearSavedRoom();
-        roomSnapshot=null;
-        roomCode='';
-        landing(roomError(result?.error));
-        return;
-      }
+    roomCode=savedRoom.toUpperCase();
+    showingFinal=false;
 
-      roomSnapshot=result.room;
-      isHost=result.room.hostId===uid;
-      renderLobby();
+    show(`
+      <div class="big">🔄</div>
+      <h1>Rejoining room</h1>
+      <div class="code">${esc(roomCode)}</div>
+      <p>Restoring your player identity...</p>
+      <div id="lobbyArea"><p>Connecting...</p></div>
+      <p id="toast"></p>
+    `);
+
+    connectSocket(()=>{
+      socket.emit('room:join',roomCode,result=>{
+
+        if(!result?.ok){
+          clearSavedRoom();
+          roomSnapshot=null;
+          roomCode='';
+          landing(roomError(result?.error));
+          return;
+        }
+
+        roomSnapshot=result.room;
+        isHost=result.room.hostId===uid;
+        renderLobby();
+      });
     });
-  });
 
-}else if(inviteCode){
+  }else if(inviteCode){
 
-  $('#joinCode').value=inviteCode.toUpperCase();
-  $('#joinName').value=playerName||'';
-  $('#joinName').focus();
+    $('#joinCode').value=inviteCode.toUpperCase();
+    $('#joinName').value=playerName||'';
+    $('#joinName').focus();
 
-}
+  }
+})();

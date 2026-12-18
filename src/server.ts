@@ -12,7 +12,13 @@ import {GAME_ORDER} from './games/registry';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
 const SECRET = process.env.JWT_SECRET || '';
-const PUBLIC_URL=process.env.PUBLIC_URL||`http://localhost:${PORT}`;
+const PUBLIC_URL = (
+  process.env.NODE_ENV === 'production'
+    ? (process.env.PUBLIC_URL?.startsWith('https://')
+        ? process.env.PUBLIC_URL
+        : 'https://faceoffparty.onrender.com')
+    : (process.env.PUBLIC_URL || `http://localhost:${PORT}`)
+).replace(/\/+$/, '');
 if(SECRET.length<16){console.error('JWT_SECRET must be at least 16 characters');process.exit(1);}
 const pool=new Pool({connectionString:process.env.DATABASE_URL, ssl:{rejectUnauthorized: false}});
 const AVATARS=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
@@ -47,6 +53,71 @@ app.post('/api/auth/guest',h(async(req:any,res:any)=>{
   const name=String(req.body?.name||'').trim().slice(0,16); if(!name)return res.status(400).json({error:'name_required'});
   const {rows}=await pool.query('INSERT INTO users(name) VALUES($1) RETURNING id',[name]);
   res.json({token:jwt.sign({uid:rows[0].id,name},SECRET,{expiresIn:'7d'}),uid:rows[0].id,name});}));
+  
+app.post('/api/auth/restore',h(async(req:any,res:any)=>{
+  const oldToken=String(req.body?.token||'');
+  const fallbackName=String(req.body?.name||'Player')
+    .trim()
+    .slice(0,16) || 'Player';
+
+  let claims:any;
+
+  // Accept an expired but genuinely signed token so returning
+  // players can renew their identity without losing their UID.
+  try{
+    claims=jwt.verify(oldToken,SECRET,{ignoreExpiration:true});
+  }catch{
+    return res.status(401).json({error:'invalid_identity'});
+  }
+
+  const oldUid=String(claims?.uid||'');
+  if(!oldUid){
+    return res.status(401).json({error:'invalid_identity'});
+  }
+
+  // Preserve the original database identity when it still exists.
+  const existing=await pool.query(
+    'SELECT id,name FROM users WHERE id=$1',
+    [oldUid]
+  );
+
+  if(existing.rowCount){
+    const user=existing.rows[0];
+    const token=jwt.sign(
+      {uid:user.id,name:user.name},
+      SECRET,
+      {expiresIn:'7d'}
+    );
+
+    return res.json({
+      token,
+      uid:user.id,
+      name:user.name
+    });
+  }
+
+  // The old identity is no longer in this database
+  // (for example, after a database migration).
+  const created=await pool.query(
+    'INSERT INTO users(name) VALUES($1) RETURNING id',
+    [fallbackName]
+  );
+
+  const uid=created.rows[0].id;
+  const token=jwt.sign(
+    {uid,name:fallbackName},
+    SECRET,
+    {expiresIn:'7d'}
+  );
+
+  return res.json({
+    token,
+    uid,
+    name:fallbackName,
+    restored:false
+  });
+}));
+
 app.post('/api/rooms',auth,h(async(req:any,res:any)=>{
   const mode=req.body?.mode==='online'?'online':'in-person', max=Math.min(12,Math.max(2,+req.body?.maxPlayers||8));
   let code:string;do{code=Array.from({length:5},()=>ALPHA[randomInt(ALPHA.length)]).join('');}while(rooms.has(code));
@@ -70,6 +141,15 @@ const io=new Server(server,{cors:{origin:process.env.CORS_ORIGIN||'*'}});
 const snap=(r:Room)=>({code:r.code,mode:r.mode,max:r.max,hostId:r.hostId,state:r.state,
   players:[...r.players.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,online:p.online,total:p.total}))});
 const push=(r:Room)=>io.to(r.code).emit('room:update',snap(r));
+
+function transferHost(r:Room){
+  const nextHost=[...r.players.values()].find(p=>p.online);
+
+  if(nextHost){
+    r.hostId=nextHost.id;
+    console.log(`Room ${r.code}: host transferred to ${nextHost.name}`);
+  }
+}
 
 
 const tab7Game=createTab7Game({io,sleep,points:POINTS,turnMs:TAB7_TURN_MS});
@@ -110,7 +190,29 @@ function scheduleRoomExpiry(r:Room){
 io.use((s,next)=>{try{const t:any=jwt.verify(String(s.handshake.auth?.token),SECRET);s.data.uid=t.uid;s.data.name=t.name;next();}catch{next(new Error('unauthorized'));}});
 io.on('connection',s=>{
   const uid:string=s.data.uid;
-  const attach=(r:Room,p:P)=>{if(r.expiryTimer){clearTimeout(r.expiryTimer);r.expiryTimer=undefined;}p.sock=s.id;p.online=true;s.data.code=r.code;r.active=Date.now();s.join(r.code);push(r);};
+  const attach=(r:Room,p:P)=>{
+  if(r.expiryTimer){
+    clearTimeout(r.expiryTimer);
+    r.expiryTimer=undefined;
+  }
+
+  p.sock=s.id;
+  p.online=true;
+
+  // If the previous host is offline, the reconnecting
+  // player becomes host.
+  const currentHost=r.players.get(r.hostId);
+
+  if(!currentHost?.online){
+    r.hostId=p.id;
+  }
+
+  s.data.code=r.code;
+  r.active=Date.now();
+
+  s.join(r.code);
+  push(r);
+};
   for(const r of rooms.values()){const p=r.players.get(uid);if(p){attach(r,p);break;}}   // reconnection
   s.on('room:join',(code:string,cb?:Function)=>{
     const r=rooms.get(String(code||'').toUpperCase());if(!r)return cb?.({error:'not_found'});
@@ -120,6 +222,38 @@ io.on('connection',s=>{
     attach(r,p);cb?.({ok:true,room:snap(r)});});
   s.on('room:kick',(id:string)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid||id===uid||r.state!=='lobby')return;
     const p=r.players.get(id);if(!p)return;if(p.sock)io.sockets.sockets.get(p.sock)?.leave(r.code),io.to(p.sock).emit('room:kicked');r.players.delete(id);push(r);});
+	s.on('room:leave',(cb?:Function)=>{
+  const r=rooms.get(s.data.code);
+  if(!r)return cb?.({ok:true});
+
+  // Explicitly leaving is only allowed from the lobby.
+  if(r.state!=='lobby'){
+    return cb?.({error:'in_progress'});
+  }
+
+  const p=r.players.get(uid);
+
+  if(p){
+    r.players.delete(uid);
+  }
+
+  s.leave(r.code);
+  s.data.code=undefined;
+
+  // If the departing player was host, transfer control.
+  if(r.hostId===uid){
+    transferHost(r);
+  }
+
+  push(r);
+
+  // Preserve the existing 30-second expiry policy.
+  if(![...r.players.values()].some(x=>x.online)){
+    scheduleRoomExpiry(r);
+  }
+
+  cb?.({ok:true});
+});
   s.on('room:start',(cb?:Function)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid)return cb?.({error:'not_host'});
     if(r.state!=='lobby')return cb?.({error:'in_progress'});
     if([...r.players.values()].filter(p=>p.online).length<3)return cb?.({error:'need_3_players'});
@@ -130,21 +264,29 @@ io.on('connection',s=>{
       game?.handleInput(r.round,uid,String(e?.type));
     }});
 
-  s.on('disconnect',()=>{const r=rooms.get(s.data.code);const p=r?.players.get(uid);if(r&&p&&p.sock===s.id){
-    p.online=false;
-    p.sock=undefined;
-    // Remove disconnected players from the lobby immediately.
-    if(r.state==='lobby'){
-      r.players.delete(uid);
-    }
-    // Update everyone's lobby.
-    push(r);
-    // Start the 30-second expiry countdown only when nobody is online.
-    if(![...r.players.values()].some(x=>x.online)){
-      scheduleRoomExpiry(r);
-    }
+  s.on('disconnect',()=>{
+  const r=rooms.get(s.data.code);
+  const p=r?.players.get(uid);
+
+  if(!r||!p||p.sock!==s.id)return;
+
+  // Keep the player in the room.
+  // They may reconnect using the same identity.
+  p.online=false;
+  p.sock=undefined;
+
+  // Automatically transfer host privileges if necessary.
+  if(r.hostId===uid){
+    transferHost(r);
   }
- });
+
+  push(r);
+
+  // Only start room expiry when absolutely nobody is online.
+  if(![...r.players.values()].some(x=>x.online)){
+    scheduleRoomExpiry(r);
+  }
+});
 });
 
 
