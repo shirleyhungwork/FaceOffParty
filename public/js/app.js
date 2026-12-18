@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -106,6 +106,19 @@ function connectSocket(onConnected){
   socket.on('pf:start',data=>perfectFiveStart(data));
   socket.on('tab7:update',data=>tab7Update(data));
   socket.on('tab7:event',data=>tab7Event(data));
+  socket.on('fakeartist:start',data=>fakeArtistStart(data));
+  socket.on('fakeartist:role',data=>fakeArtistRole(data));
+  socket.on('fakeartist:update',data=>fakeArtistUpdate(data));
+  socket.on('fakeartist:turn',data=>fakeArtistTurn(data));
+  socket.on('fakeartist:stroke-start',data=>fakeArtistStrokeStart(data));
+  socket.on('fakeartist:stroke-points',data=>fakeArtistStrokePoints(data));
+  socket.on('fakeartist:turn-ended',data=>fakeArtistTurnEnded(data));
+  socket.on('fakeartist:round',data=>fakeArtistRound(data));
+  socket.on('fakeartist:voting',data=>fakeArtistVoting(data));
+  socket.on('fakeartist:tie-break',data=>fakeArtistTieBreak(data));
+  socket.on('fakeartist:guess',data=>fakeArtistGuess(data));
+  socket.on('fakeartist:judge',data=>fakeArtistJudge(data));
+  socket.on('fakeartist:reveal',data=>fakeArtistReveal(data));
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
 }
@@ -140,7 +153,7 @@ async function joinRoom(){
   }catch(e){landing(e.message);}
 }
 function roomError(code){
-  return ({not_found:'Room not found. Check the code and try again.',room_full:'This room is full.',in_progress:'This game has already started.',need_2_players:'At least two players are needed to start.',not_host:'Only the host can do that.'})[code]||'Unable to join this room.';
+  return ({not_found:'Room not found. Check the code and try again.',room_full:'This room is full.',in_progress:'This game has already started.',need_2_players:'At least two players are needed to start.',need_3_players:'At least three players are needed to start Fake Artist.',not_host:'Only the host can do that.'})[code]||'Unable to join this room.';
 }
 function renderLobby(){
   if(!roomSnapshot)return;
@@ -148,8 +161,8 @@ function renderLobby(){
   const area=$('#lobbyArea');
   const body=`<div class="panel"><h2>Room ${esc(r.code)}</h2><p>${r.mode==='online'?'🌐 Online':'🎉 In-person'} · ${players.length}/${r.max} players</p>
     <div class="players">${players.map(p=>`<div class="player"><span>${esc(p.avatar)} ${esc(p.name)} ${p.id===r.hostId?'👑':''}</span><small><span class="status ${p.online?'online':''}"></span>${p.online?'Connected':'Waiting'}</small></div>`).join('')}</div>
-    <p class="muted">${players.length<2?'Waiting for at least one more player…':'Everyone is here? The host can start.'}</p>
-    ${isHost?`<button onclick="startGame()" ${players.length<2?'disabled':''}>Start party</button>`:''}
+    <p class="muted">${players.length<3?'Waiting for at least two more players…':'Everyone is here? The host can start.'}</p>
+    ${isHost?`<button onclick="startGame()" ${players.length<3?'disabled':''}>Start party</button>`:''}
     <button class="secondary" onclick="copyRoomCode()">Copy room code</button>
     <button class="secondary" onclick="leaveRoom()">Leave room</button>
     </div>`;
@@ -192,6 +205,8 @@ function gameResult(data){
   const totals=data?.totals||[];
   const game=data?.game;
   
+  if(game==='fakeartist'){fakeArtistResultScreen(data);return;}
+
   if(game==='tab7'&&!data?.tab7RevealDone){
     showTab7Reveal(data);
     return;

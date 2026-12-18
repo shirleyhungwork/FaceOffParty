@@ -6,6 +6,7 @@ import {createTab7Game} from './games/tab7';
 import {createQuickDrawGame} from './games/quickdraw';
 import {createTapFrenzyGame} from './games/tapfrenzy';
 import {createPerfectFiveGame} from './games/perfectfive';
+import {createFakeArtistGame} from './games/fakeartist';
 import {GAME_ORDER} from './games/registry';
 
 
@@ -75,6 +76,7 @@ const tab7Game=createTab7Game({io,sleep,points:POINTS,turnMs:TAB7_TURN_MS});
 const quickDrawGame=createQuickDrawGame({io,sleep,randomInt});
 const tapFrenzyGame=createTapFrenzyGame({io,sleep,randomInt});
 const perfectFiveGame=createPerfectFiveGame({io,sleep,randomInt});
+const fakeArtistGame=createFakeArtistGame({io,sleep,randomInt,points:POINTS});
 const standardGames={quickdraw:quickDrawGame,tapfrenzy:tapFrenzyGame,perfectfive:perfectFiveGame} as const;
 
 
@@ -119,8 +121,10 @@ io.on('connection',s=>{
   s.on('room:kick',(id:string)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid||id===uid||r.state!=='lobby')return;
     const p=r.players.get(id);if(!p)return;if(p.sock)io.sockets.sockets.get(p.sock)?.leave(r.code),io.to(p.sock).emit('room:kicked');r.players.delete(id);push(r);});
   s.on('room:start',(cb?:Function)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid)return cb?.({error:'not_host'});
-    if(r.state!=='lobby'||[...r.players.values()].filter(p=>p.online).length<2)return cb?.({error:'need_2_players'});cb?.({ok:true});session(r).catch(console.error);});
-  s.on('input',(e:{type:string;turnId?:number})=>{const r=rooms.get(s.data.code);if(!r)return;if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
+    if(r.state!=='lobby')return cb?.({error:'in_progress'});
+    if([...r.players.values()].filter(p=>p.online).length<3)return cb?.({error:'need_3_players'});
+    cb?.({ok:true});session(r).catch(console.error);});
+  s.on('input',(e:{type:string;turnId?:number;[key:string]:any})=>{const r=rooms.get(s.data.code);if(!r)return;if(e?.type?.startsWith('fakeartist:')){fakeArtistGame.handleInput(r,uid,e);return;}if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
     if(r.round){
       const game=standardGames[r.round.game as keyof typeof standardGames];
       game?.handleInput(r.round,uid,String(e?.type));
@@ -148,6 +152,14 @@ async function session(r:Room){
   r.state='playing';r.players.forEach(p=>p.total=0);push(r);const log:any[]=[];
   
   for(const g of GAMES){
+    if(g==='fakeartist'){
+      const rows=await fakeArtistGame.play(r);
+      rows.forEach(x=>{const p=r.players.get(x.id);if(p)p.total+=x.points;});
+      log.push({g,rows});
+      io.to(r.code).emit('game:result',{game:g,results:rows,totals:snap(r).players});
+      await sleep(6000);
+      continue;
+    }
     if(g==='tab7'){
       const rows=await tab7Game.play(r);
       rows.forEach(x=>{const p=r.players.get(x.id);if(p)p.total+=x.points;});
