@@ -6,17 +6,10 @@ let bbMessage = '';
 let bbSubmitting = false;
 
 function balloonBlastStart(data) {
-  bbState = data || null;
+  bbState = data;
   bbMessage = 'Get ready...';
   bbSubmitting = false;
-
-  show(`
-    <div class="bb-shell">
-      <div class="big">🎈</div>
-      <h1>Balloon Blast</h1>
-      <p>Get ready to guess the secret number!</p>
-    </div>
-  `);
+  bbRender();
 }
 
 function balloonBlastUpdate(data) {
@@ -33,6 +26,13 @@ function balloonBlastGuessResult(data) {
   bbMessage = data.result === 'too-low'
     ? `${name} guessed ${data.guess}. Too low!`
     : `${name} guessed ${data.guess}. Too high!`;
+
+  if (bbState) {
+    bbState.minRange = data.minRange;
+    bbState.maxRange = data.maxRange;
+  }
+
+  bbRender();
 }
 
 function balloonBlastPop(data) {
