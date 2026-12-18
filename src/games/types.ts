@@ -25,5 +25,6 @@ export function createRound(game: string): StandardRound {
     down: new Map(),
     last: new Map(),
     detail: new Map(),
+    missed: new Set(),
   };
 }

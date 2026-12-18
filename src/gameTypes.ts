@@ -18,12 +18,14 @@ export type StandardRound = {
   down: Map<string, number>;
   last: Map<string, number>;
   detail: Map<string, string>;
+  missed: Set<string>;
 };
 
 export type Tab7State = {
   active: string[];
   eliminated: string[];
   eliminationInfo: Map<string, { round: number; reason: string; number: number }>;
+  missed: Set<string>;
   number: number;
   round: number;
   turnId: number;

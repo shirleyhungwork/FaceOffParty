@@ -274,6 +274,16 @@ io.on('connection',s=>{
   // They may reconnect using the same identity.
   p.online=false;
   p.sock=undefined;
+  
+  // Mark this player as having missed the current standard game.
+  if(r.round){
+    r.round.missed.add(uid);
+  }
+
+  // Let Tab 7 safely eliminate a disconnected active player.
+  if(r.tab7){
+    tab7Game.handleDisconnect(r,uid);
+  }
 
   // Automatically transfer host privileges if necessary.
   if(r.hostId===uid){
@@ -314,8 +324,28 @@ async function session(r:Room){
     if(!standardGame)throw new Error(`No game controller registered for ${g}`);
     const rd=await standardGame.play(r);
 
-    const rows=[...r.players.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar,score:rd.res.get(p.id)||0,detail:rd.detail.get(p.id)||(g==='tapfrenzy'? `${Math.round((rd.res.get(p.id)||0)/10)} taps`: 'No response')})).sort((a,b)=>b.score-a.score)
-         .map((x,i)=>({...x,rank:i+1,points:POINTS[Math.min(i,POINTS.length-1)]}));
+    const rows=[...r.players.values()]
+	  .map(p=>({
+		id:p.id,
+		name:p.name,
+		avatar:p.avatar,
+		score:rd.res.get(p.id)||0,
+		detail:rd.missed.has(p.id)
+		  ? 'Disconnected · minimum points'
+		  : rd.detail.get(p.id)||
+			(g==='tapfrenzy'
+			  ? `${Math.round((rd.res.get(p.id)||0)/10)} taps`
+			  : 'No response'),
+		missed:rd.missed.has(p.id)
+	  }))
+	  .sort((a,b)=>b.score-a.score)
+	  .map((x,i)=>({
+		...x,
+		rank:i+1,
+		points:x.missed
+		  ? 1
+		  : POINTS[Math.min(i,POINTS.length-1)]
+	  }));
     rows.forEach(x=>{r.players.get(x.id)!.total+=x.points;});log.push({g,rows});
     io.to(r.code).emit('game:result',{game:g,results:rows,totals:snap(r).players});await sleep(6000);
   }

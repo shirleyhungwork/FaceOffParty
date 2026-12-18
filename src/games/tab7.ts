@@ -72,7 +72,9 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
         avatar: player.avatar,
         score: order.length - index,
         rank: index + 1,
-        points: points[Math.min(index, points.length - 1)],
+        points: state.missed.has(id)
+		  ? 1
+		  : points[Math.min(index, points.length - 1)],
         number: info?.number ?? null,
         detail: index === 0
           ? 'Tab 7 champion'
@@ -170,6 +172,24 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
 
     push(room);
   }
+  
+  function handleDisconnect(room: Room, playerId: string) {
+	  const state = room.tab7;
+
+	  if (!state || state.finished) return;
+
+	  // Record the missed game even if the player was already eliminated.
+	  state.missed.add(playerId);
+
+	  // A disconnected active player is safely eliminated.
+	  // This advances the game without waiting for their turn timeout.
+	  if (state.active.includes(playerId)) {
+		eliminate(room, playerId, 'disconnected');
+		return;
+	  }
+
+	  push(room);
+	}
 
   function handleInput(room: Room, uid: string, input: Tab7Input) {
     const state = room.tab7;
@@ -227,6 +247,7 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
         active: participants,
         eliminated: [],
         eliminationInfo: new Map(),
+		missed: new Set(),
         number: 1,
         round: 1,
         turnId: 0,
@@ -241,5 +262,5 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
     });
   }
 
-  return { play, handleInput };
+  return { play, handleInput, handleDisconnect };
 }
