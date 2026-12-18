@@ -10,9 +10,6 @@ import {createFakeArtistGame} from './games/fakeartist';
 import { createBalloonBlastGame } from './games/balloonblast';
 import { GAME_ORDER, GAME_MIN_PLAYERS } from './games/registry';
 
-const GAMES = GAME_ORDER;
-
-
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
 const SECRET = process.env.JWT_SECRET || '';
 const PUBLIC_URL = (
