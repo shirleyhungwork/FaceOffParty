@@ -8,6 +8,7 @@ export const GAME_ORDER = [
   'tapfrenzy',
   'perfectfive',
   'tab7',
+  'fakeartist',
 ] as const;
 
 export type GameId = (typeof GAME_ORDER)[number];
@@ -17,4 +18,5 @@ export const GAME_INFO: Record<GameId, { name: string; icon: string }> = {
   tapfrenzy: { name: 'Tap Frenzy', icon: '👆' },
   perfectfive: { name: 'Perfect Five', icon: '🎯' },
   tab7: { name: 'Tab 7', icon: '👏' },
+  fakeartist: { name: 'Fake Artist', icon: '🎨' },
 };
