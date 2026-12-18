@@ -6,6 +6,7 @@ function faCanvasPoint(e){const r=faCanvas.getBoundingClientRect();return{x:Math
 function faDraw(points){if(!faCtx||!points?.length)return;faCtx.strokeStyle='#222';faCtx.lineWidth=4;faCtx.lineCap='round';faCtx.lineJoin='round';faCtx.beginPath();points.forEach((p,i)=>{const x=p.x*faCanvas.width,y=p.y*faCanvas.height;if(i===0)faCtx.moveTo(x,y);else faCtx.lineTo(x,y);});faCtx.stroke();}
 function faStart(data){faState={phase:'drawing',round:1,totalRounds:3,activePlayerId:'',players:data.players||[],eligible:[],tieBreak:false};faMyRole=null;faWord=null;show(`<div class="fa-shell"><h1>🎨 Fake Artist</h1><div class="fa-status fa-top-note" id="faMessage">Your role is being assigned…</div><div id="faRole" class="fa-role">Please wait for your secret role.</div><div class="fa-board-wrap"><canvas id="faBoard" width="1000" height="650"></canvas></div><div id="faControls"></div><div id="faPlayers" class="fa-players"></div></div>`);faCanvas=document.querySelector('#faBoard');faCtx=faCanvas.getContext('2d');faCanvas.addEventListener('pointerdown',faPointerDown);faCanvas.addEventListener('pointermove',faPointerMove);faCanvas.addEventListener('pointerup',faPointerUp);faCanvas.addEventListener('pointercancel',faPointerUp);}
 
+
 function faRole(data){
   faMyRole=data.role;
   faWord=data.word;
@@ -29,8 +30,10 @@ function faRole(data){
   );
 }
 
+
 function faUpdate(data){faState={...(faState||{}),...data};if(data?.role&&(!faMyRole||faMyRole!==data.role))faRole({role:data.role,word:data.word});faRenderPlayers();}
 function faRenderPlayers(){const el=document.querySelector('#faPlayers');if(!el||!faState)return;el.innerHTML=(faState.players||[]).map(p=>`<span class="fa-player ${p.id===faState.activePlayerId?'active':''}">${esc(p.avatar)} ${esc(p.name)}</span>`).join('');}
+
 
 function faTurn(data){
   if(!faState)return;
@@ -58,9 +61,7 @@ function faTurn(data){
 
   if(controls){
     controls.innerHTML=me
-      ? faMyRole==='provider'
-        ? '<p>You are the answer provider. Add one continuous stroke.</p>'
-        : '<p>Draw one continuous stroke. Lift your finger or mouse to finish.</p>'
+      ? '<p>Draw one continuous stroke. Lift your finger or mouse to finish.</p>'
       : '<p>Watch the shared drawing board.</p>';
   }
 
@@ -87,6 +88,7 @@ function faTurn(data){
   }
 }
 
+
 function faPointerDown(e){if(!faState||faState.phase!=='drawing'||faState.activePlayerId!==uid||faDrawing)return;e.preventDefault();faDrawing=true;try{faCanvas.setPointerCapture(e.pointerId);}catch{}faLastPoint=faCanvasPoint(e);faSend({type:'fakeartist:stroke-start',turnId:faTurnId});faSend({type:'fakeartist:stroke-points',turnId:faTurnId,points:[faLastPoint]});}
 function faPointerMove(e){if(!faDrawing)return;e.preventDefault();const p=faCanvasPoint(e);faSend({type:'fakeartist:stroke-points',turnId:faTurnId,points:[faLastPoint,p]});faLastPoint=p;}
 function faPointerUp(e){if(!faDrawing)return;faDrawing=false;faSend({type:'fakeartist:stroke-end',turnId:faTurnId});faLastPoint=null;}
@@ -104,6 +106,59 @@ function faSubmitGuess(){const word=document.querySelector('#faGuess')?.value.tr
 function faJudge(data){if(uid!==data.providerId)return;const c=document.querySelector('#faControls');faMessage(`The Fake Artist guessed: <b>${esc(data.guess)}</b>. Is it correct?`);if(c)c.innerHTML=`<button onclick="faJudgeAnswer(true,'${esc(data.guess).replace(/'/g,"\\'")}')">Correct</button><button class="secondary" onclick="faJudgeAnswer(false,'${esc(data.guess).replace(/'/g,"\\'")}')">Incorrect</button>`;}
 function faJudgeAnswer(correct,guess){faSend({type:'fakeartist:judge',correct,guess});const c=document.querySelector('#faControls');if(c)c.innerHTML='<p>Judgment submitted.</p>';}
 function faReveal(data){faRevealData=data;clearInterval(faTurnTimer);faState.phase='finished';faMessage(`The Fake Artist was <b>${esc((data.players||[]).find(p=>p.id===data.fakeId)?.name||'Unknown')}</b>. Secret word: <b>${esc(data.word)}</b><br>${esc(data.detail)}`);const c=document.querySelector('#faControls');if(c)c.innerHTML='';}
+
+function fakeArtistStart(data){
+  faStart(data);
+}
+
+function fakeArtistRole(data){
+  faRole(data);
+}
+
+function fakeArtistUpdate(data){
+  faUpdate(data);
+}
+
+function fakeArtistTurn(data){
+  faTurn(data);
+}
+
+function fakeArtistStrokeStart(data){
+  faStrokeStart(data);
+}
+
+function fakeArtistStrokePoints(data){
+  faStrokePoints(data);
+}
+
+function fakeArtistTurnEnded(data){
+  faTurnEnded(data);
+}
+
+function fakeArtistRound(data){
+  faRound(data);
+}
+
+function fakeArtistVoting(data){
+  faVoting(data);
+}
+
+function fakeArtistTieBreak(data){
+  faTieBreak(data);
+}
+
+function fakeArtistGuess(data){
+  faGuess(data);
+}
+
+function fakeArtistJudge(data){
+  faJudge(data);
+}
+
+function fakeArtistReveal(data){
+  faReveal(data);
+}
+
 function fakeArtistResultScreen(data){const reveal=faRevealData||{};const rows=data?.results||[],totals=data?.totals||[];show(`<div class="fa-shell"><div class="big">🎨</div><h1>Fake Artist revealed!</h1><div class="fa-status">The Fake Artist was <b>${esc((reveal.players||[]).find(p=>p.id===reveal.fakeId)?.name||'Unknown')}</b>.<br>Secret word: <b>${esc(reveal.word||'')}</b><br>${esc(reveal.detail||'')}</div><h2>Game results</h2><table>${rows.map(x=>`<tr><td>${Number(x.rank)}. ${esc(x.avatar||'')} ${esc(x.name)}<div class="muted">${esc(x.detail||'')}</div></td><td>+${Number(x.points)} pts</td></tr>`).join('')}</table><h2>Overall standings</h2><table>${totals.slice().sort((a,b)=>b.total-a.total).map(x=>`<tr><td>${esc(x.avatar||'')} ${esc(x.name)}</td><td>${Number(x.total)} pts</td></tr>`).join('')}</table><p class="muted">Next game starting soon…</p></div>`);}
 window.fakeArtistResultScreen=fakeArtistResultScreen;
 window.fakeArtistError=fakeArtistError;window.fakeArtistStart=faStart;window.fakeArtistRole=faRole;window.fakeArtistUpdate=faUpdate;window.fakeArtistTurn=faTurn;window.fakeArtistStrokeStart=faStrokeStart;window.fakeArtistStrokePoints=faStrokePoints;window.fakeArtistTurnEnded=faTurnEnded;window.fakeArtistRound=faRound;window.fakeArtistVoting=faVoting;window.fakeArtistTieBreak=faTieBreak;window.fakeArtistGuess=faGuess;window.fakeArtistJudge=faJudge;window.fakeArtistReveal=faReveal;
