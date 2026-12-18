@@ -186,12 +186,19 @@ async function joinRoom(){
 function roomError(code){
   return ({not_found:'Room not found. Check the code and try again.',room_full:'This room is full.',in_progress:'This game has already started.',need_2_players:'At least two players are needed to start.',need_3_players:'At least three players are needed to start Fake Artist.',not_host:'Only the host can do that.'})[code]||'Unable to join this room.';
 }
+
 function renderLobby(){
   if(!roomSnapshot)return;
 
   const r=roomSnapshot;
   const players=r.players||[];
+
+  // Always derive host status from the latest server snapshot.
+  isHost=String(r.hostId)===String(uid);
+
+  // Only connected players count toward starting a game.
   const onlineCount=players.filter(p=>p.online).length;
+
   const area=$('#lobbyArea');
 
   const body=`
@@ -209,12 +216,11 @@ function renderLobby(){
           <div class="player">
             <span>
               ${esc(p.avatar)} ${esc(p.name)}
-              ${p.id===r.hostId?'👑':''}
+              ${String(p.id)===String(r.hostId)?'👑':''}
             </span>
-
             <small>
               <span class="status ${p.online?'online':''}"></span>
-              ${p.online?'Connected':'Waiting to reconnect'}
+              ${p.online?'Connected':'Waiting'}
             </small>
           </div>
         `).join('')}
@@ -222,15 +228,17 @@ function renderLobby(){
 
       <p class="muted">
         ${onlineCount<3
-          ?'Waiting for at least three connected players…'
-          :'Everyone is here? The host can start.'}
+          ?`Waiting for ${3-onlineCount} more connected player(s)…`
+          :'The room is ready to start.'}
       </p>
 
-      ${isHost
-        ?`<button onclick="startGame()" ${onlineCount<3?'disabled':''}>
-            Start party
-          </button>`
-        :''}
+      ${isHost?`
+        <button
+          onclick="startGame()"
+          ${onlineCount<3?'disabled':''}>
+          Start party
+        </button>
+      `:''}
 
       <button class="secondary" onclick="copyRoomCode()">
         Copy room code
@@ -253,6 +261,7 @@ function renderLobby(){
     `);
   }
 }
+
 function copyRoomCode(){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(roomCode).then(()=>toast('Room code copied!')).catch(()=>toast('Room code: '+roomCode));else toast('Room code: '+roomCode);}
 function leaveRoom(){
   clearSavedRoom();
