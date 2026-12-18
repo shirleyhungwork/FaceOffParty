@@ -227,10 +227,10 @@ export function createBalloonBlastGame({
     }
 
     if (guess < s.secretNumber) {
-      s.minRange = guess;
+      s.minRange = guess + 1;
       s.lastGuessResult = 'too-low';
     } else {
-      s.maxRange = guess;
+      s.maxRange = guess - 1;
       s.lastGuessResult = 'too-high';
     }
 
