@@ -21,28 +21,69 @@ function loadIdentity(){
   }
 }
 
+
 function saveIdentity(){
   localStorage.setItem(IDENTITY_KEY,JSON.stringify({
     token,uid,name:playerName
   }));
 }
 
+
 function saveRoomCode(code){
   localStorage.setItem(ROOM_KEY,code);
 }
 
+
 function clearSavedRoom(){
   localStorage.removeItem(ROOM_KEY);
 }
+
+
 let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false;
 let tab7State=null,tab7ClockTimer=null,tab7ClockOffset=0,tab7Notice='',tab7LastFoulId='',tab7SubmittedTurnId=null,tab7NoticeTimer=null,tab7AudioContext=null;
+
 function show(html){ui.innerHTML=html;ui.scrollTop=0;}
+
+
 function toast(message){const el=$('#toast');if(el)el.textContent=message||'';}
+
+
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+
 async function api(url,options={}){
   const response=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});
   let data={};try{data=await response.json();}catch{}
   if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);
+  return data;
+}
+
+
+async function guest(name){
+  if(!name)throw new Error('Please enter your player name.');
+
+  // Reuse the saved identity if the name is unchanged.
+  if(token&&uid&&playerName===name){
+    try{
+      await restoreIdentity();
+      return {token,uid,name:playerName};
+    }catch(e){
+      console.warn('Saved identity could not be restored.',e);
+      token='';
+      uid='';
+    }
+  }
+
+  const data=await api('/api/auth/guest',{
+    method:'POST',
+    body:JSON.stringify({name})
+  });
+
+  token=data.token;
+  uid=data.uid;
+  playerName=data.name;
+
+  saveIdentity();
   return data;
 }
 
@@ -134,6 +175,7 @@ function landing(message=''){
   `);
 }
 
+
 function showCreateSetup(){
   show(`
     <div class="big">🎉</div>
@@ -166,6 +208,7 @@ function showCreateSetup(){
   `);
 }
 
+
 function showJoinSetup(code=''){
   show(`
     <div class="big">🚪</div>
@@ -189,10 +232,11 @@ function showJoinSetup(code=''){
 }
 
 
-
 function gameCountdown(data){
   show(`<div class="big">${Number(data?.n)||'3'}</div><h2>${esc(GAMES[data?.game]||'Get ready')}</h2><p>Get ready to play!</p>`);
 }
+
+
 function gameResult(data){
   clearInterval(tab7ClockTimer);
   clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
@@ -243,6 +287,8 @@ function gameResult(data){
 
     <p class="muted">Next round starting soon…</p>`);
 }
+
+
 function sessionEnd(data){
   clearInterval(tab7ClockTimer);
   showingFinal=true;clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
@@ -251,7 +297,11 @@ function sessionEnd(data){
     <h2>Final standings</h2><table>${totals.slice().sort((a,b)=>b.total-a.total).map(x=>`<tr><td>${esc(x.avatar||'')} ${esc(x.name)}</td><td>${Number(x.total)} pts</td></tr>`).join('')}</table>
     <p class="muted">The host can start another party from the lobby.</p><button onclick="returnToLobby()">Back to lobby</button>`);
 }
+
+
 function returnToLobby(){showingFinal=false;if(roomSnapshot)renderLobby();else landing();}
+
+
 function initBackdrop(){
   try{
     const canvas=$('#c');const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);cam.position.z=9;
@@ -262,6 +312,7 @@ function initBackdrop(){
     (function animate(){requestAnimationFrame(animate);objs.forEach(o=>{o.rotation.x+=.005*o.userData.s;o.rotation.y+=.008*o.userData.s;o.position.y+=Math.sin(Date.now()/1000*o.userData.s+o.id)*.004;});renderer.render(scene,cam);})();
   }catch(e){console.warn('3D background unavailable',e);}
 }
+
 
 initBackdrop();
 loadIdentity();
