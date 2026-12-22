@@ -60,6 +60,31 @@ function toast(message){const el=$('#toast');if(el)el.textContent=message||'';}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
+function jellyAvatar(player, rank=0){
+  const colors=[330,265,165,195,25,45,300,220,125,350,185,285];
+  const identity=String(player?.id||player?.name||'player');
+
+  let hash=0;
+  for(let i=0;i<identity.length;i++){
+    hash=(hash*31+identity.charCodeAt(i))>>>0;
+  }
+
+  const hue=colors[hash%colors.length];
+  const safeRank=Math.max(0,Math.min(3,Number(rank)||0));
+
+  return `
+    <span
+      class="jelly-avatar jelly-rank-${safeRank}"
+      style="--jelly-hue:${hue}"
+      role="img"
+      aria-label="Jelly player">
+      <span class="jelly-eyes">
+        <i class="jelly-eye"></i>
+        <i class="jelly-eye"></i>
+      </span>
+    </span>
+  `;
+}
 
 async function api(url,options={}){
   const response=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});
@@ -865,7 +890,10 @@ function renderLobby(){
             ${players.map(p=>`
               <div class="player">
                 <div>
-                  <strong>${esc(p.avatar||'👤')} ${esc(p.name)}</strong>
+                  <strong class="jelly-player">
+                    ${jellyAvatar(p)}
+                    <span>${esc(p.name)}</span>
+                  </strong>
                   <br>
                   <small>
                     ${p.reconnecting
@@ -1928,7 +1956,10 @@ function renderGameReadyStatus(){
     <div class="demo-ready-list">
       ${gameReadyPlayers.map(p=>`
         <div class="demo-ready-player">
-          <span>${esc(p.avatar||'👤')} ${esc(p.name)}</span>
+          <span class="jelly-player">
+            ${jellyAvatar(p)}
+            <span>${esc(p.name)}</span>
+          </span>
           <strong>
             ${p.ready?'✓ Ready':!p.online?'Offline':p.waiting?'Reconnecting…':'Reviewing'}
           </strong>
@@ -2003,15 +2034,20 @@ function gameResult(data){
   show(`<h2>${esc(GAMES[game]||'Round')} results</h2>
     <table>
       ${rows.map(x=>`
-        <tr>
+        <tr class="ranking-row">
           <td>
-            ${Number(x.rank)}. ${esc(x.avatar||'')} ${esc(x.name)}
-            <div class="muted">${performance(x)}</div>
+            <div class="ranking-player">
+              ${jellyAvatar(x,Number(x.rank))}
+              <div>
+                <strong>#${Number(x.rank)} ${esc(x.name)}</strong>
+                <div class="muted">${performance(x)}</div>
+              </div>
+            </div>
           </td>
           <td>${game==='tab7'
-		  ? `#${Number(x.rank)} · +${Number(x.points)} pts`
-		  : `${Number(x.score)} (+${Number(x.points)})`
-		}</td>
+            ? `#${Number(x.rank)} · +${Number(x.points)} pts`
+            : `${Number(x.score)} (+${Number(x.points)})`
+          }</td>
         </tr>
       `).join('')}
     </table>
@@ -2034,9 +2070,34 @@ function sessionEnd(data){
   clearInterval(tab7ClockTimer);
   showingFinal=true;clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
   const champ=data?.champion||{},totals=data?.totals||[];
-  show(`<div class="big">👑</div><h1>Champion!</h1><h2>${esc(champ.avatar||'🏆')} ${esc(champ.name||'Winner')}</h2><p>Congratulations!</p>
-    <h2>Final standings</h2><table>${totals.slice().sort((a,b)=>b.total-a.total).map(x=>`<tr><td>${esc(x.avatar||'')} ${esc(x.name)}</td><td>${Number(x.total)} pts</td></tr>`).join('')}</table>
-    <p class="muted">The host can start another party from the lobby.</p><button onclick="returnToLobby()">Back to lobby</button>`);
+  show(`
+    <div class="big">THE WINNER!</div>
+    <h1>Champion!</h1>
+  
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;margin:24px 0">
+      ${jellyAvatar(champ,1)}
+      <h2>${esc(champ.name||'Winner')}</h2>
+      <p>Congratulations!</p>
+    </div>
+  
+    <h2>Final standings</h2>
+    <table>
+      ${totals.slice().sort((a,b)=>b.total-a.total).map((x,index)=>`
+        <tr class="ranking-row">
+          <td>
+            <div class="ranking-player">
+              ${jellyAvatar(x,index+1)}
+              <strong>#${index+1} ${esc(x.name)}</strong>
+            </div>
+          </td>
+          <td>${Number(x.total)} pts</td>
+        </tr>
+      `).join('')}
+    </table>
+  
+    <p class="muted">The host can start another party from the lobby.</p>
+    <button onclick="returnToLobby()">Back to lobby</button>
+  `);
 }
 
 

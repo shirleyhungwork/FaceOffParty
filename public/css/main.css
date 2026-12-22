@@ -195,3 +195,323 @@ button {
 button:active:not(:disabled) {
   transform: scale(.97);
 }
+
+
+/* =================================
+   FACE OFF PARTY — JELLY WORLD
+================================= */
+
+:root {
+  --bg: #fce7f3;
+  --fg: #49345f;
+  --card: rgba(255,255,255,.82);
+  --ac: #ed75b5;
+  --ac2: #ff8b8b;
+  --ok: #55cda4;
+  --muted: #927b9f;
+}
+
+body {
+  font-family: 'Fredoka', sans-serif;
+  background:
+    radial-gradient(ellipse at 12% 18%, #ffd5e8 0%, transparent 36%),
+    radial-gradient(ellipse at 88% 15%, #d9d1ff 0%, transparent 35%),
+    radial-gradient(ellipse at 80% 85%, #c8f5ed 0%, transparent 38%),
+    linear-gradient(135deg, #fff0f6, #eeeaff 55%, #e5fff8);
+  background-attachment: fixed;
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  filter: blur(2px);
+  animation: jelly-float 9s ease-in-out infinite alternate;
+}
+
+body::before {
+  width: 180px;
+  height: 180px;
+  left: -55px;
+  top: 15%;
+  background: radial-gradient(circle at 35% 30%,
+    #fff 0%, #ffb9d9 22%, #f48fc5 65%, #d96ca9 100%);
+  opacity: .35;
+}
+
+body::after {
+  width: 230px;
+  height: 230px;
+  right: -75px;
+  bottom: 8%;
+  background: radial-gradient(circle at 35% 30%,
+    #fff 0%, #c8f4ff 22%, #8edce9 65%, #6cbaca 100%);
+  opacity: .35;
+  animation-delay: -4s;
+}
+
+@keyframes jelly-float {
+  from { transform: translate3d(0,-18px,0) scale(.96); }
+  to { transform: translate3d(12px,22px,0) scale(1.06); }
+}
+
+/* Replace the old floating geometric background */
+#c {
+  display: none !important;
+}
+
+#ui {
+  background: rgba(255,255,255,.78);
+  border: 2px solid rgba(255,255,255,.95);
+  border-radius: 30px;
+  box-shadow:
+    0 18px 45px rgba(123,83,150,.16),
+    inset 0 3px 8px rgba(255,255,255,.95);
+  backdrop-filter: blur(18px);
+}
+
+h1, h2, h3, h4, button, button * {
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 700;
+}
+
+h1 {
+  color: #d95b9e;
+  text-shadow: 0 3px 0 #ffe0ef;
+}
+
+h2, h3 {
+  color: #76549b;
+}
+
+/* Glossy jelly buttons */
+button {
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #ff9bcb, #e66eae);
+  color: white;
+  box-shadow:
+    0 6px 0 #c85894,
+    0 9px 18px rgba(205,91,155,.2),
+    inset 0 3px 5px rgba(255,255,255,.5);
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(4px) scale(.98);
+  box-shadow:
+    0 2px 0 #c85894,
+    inset 0 3px 5px rgba(255,255,255,.35);
+}
+
+button.secondary {
+  background: linear-gradient(145deg, #b9a5f6, #9477dc);
+  color: white;
+  box-shadow: 0 5px 0 #765bb8;
+}
+
+button.danger {
+  background: linear-gradient(145deg, #ffaaaa, #f07886);
+  box-shadow: 0 5px 0 #cb596d;
+}
+
+button:disabled {
+  filter: grayscale(.45);
+  opacity: .6;
+}
+
+/* Jelly-style panels and player cards */
+.panel,
+.player,
+.lobby-invite {
+  background: rgba(255,255,255,.72);
+  border: 2px solid rgba(255,255,255,.95);
+  border-radius: 22px;
+  box-shadow:
+    0 7px 18px rgba(133,95,160,.09),
+    inset 0 2px 5px white;
+}
+
+.player {
+  padding: 12px 14px;
+  min-height: 70px;
+  transition: transform .2s ease;
+}
+
+.player:hover {
+  transform: scale(1.015);
+}
+
+/* =================================
+   CUSTOM JELLY PLAYER CHARACTERS
+================================= */
+
+.jelly-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.jelly-avatar {
+  --jelly-hue: 330;
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 43px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 48% 52% 45% 55% / 58% 58% 42% 42%;
+  background:
+    radial-gradient(ellipse at 32% 19%,
+      rgba(255,255,255,.98) 0 5%,
+      rgba(255,255,255,.48) 13%,
+      transparent 30%),
+    linear-gradient(145deg,
+      hsl(var(--jelly-hue) 100% 88%),
+      hsl(var(--jelly-hue) 83% 68%) 52%,
+      hsl(var(--jelly-hue) 68% 53%));
+  border: 1px solid rgba(255,255,255,.85);
+  box-shadow:
+    inset -5px -7px 10px rgba(90,40,100,.15),
+    inset 4px 5px 9px rgba(255,255,255,.72),
+    0 5px 9px rgba(90,50,110,.18);
+  animation: jelly-bounce 2s ease-in-out infinite;
+}
+
+.jelly-eyes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transform: translateY(2px);
+}
+
+.jelly-eye {
+  position: relative;
+  display: block;
+  width: 8px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgba(0,0,0,.18);
+  overflow: hidden;
+}
+
+.jelly-eye::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 6px;
+  left: 2px;
+  top: 3px;
+  border-radius: 50%;
+  background: #392d4a;
+  animation: jelly-eye-roll 3.2s ease-in-out infinite;
+}
+
+.jelly-avatar::before {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 4px;
+  left: 10px;
+  bottom: 10px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.65);
+}
+
+@keyframes jelly-bounce {
+  0%, 100% { transform: translateY(0) scale(1,1); }
+  45% { transform: translateY(-5px) scale(1.04,.96); }
+  65% { transform: translateY(0) scale(.96,1.04); }
+}
+
+@keyframes jelly-eye-roll {
+  0%, 25%, 100% { transform: translate(0,0); }
+  40% { transform: translate(2px,-1px); }
+  60% { transform: translate(-2px,0); }
+  75% { transform: translate(1px,1px); }
+}
+
+.jelly-rank-1 {
+  width: 66px;
+  height: 59px;
+  animation-duration: 1.2s;
+  box-shadow:
+    0 0 0 4px rgba(255,214,105,.35),
+    0 0 22px rgba(255,188,74,.65),
+    inset -5px -7px 10px rgba(90,40,100,.15),
+    inset 4px 5px 9px rgba(255,255,255,.72);
+}
+
+.jelly-rank-1::after {
+  content: "♛";
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #f0a92e;
+  font-size: 23px;
+  text-shadow: 0 2px white;
+}
+
+.jelly-rank-2 {
+  width: 56px;
+  height: 49px;
+  animation-duration: 1.6s;
+}
+
+.jelly-rank-3 {
+  width: 52px;
+  height: 46px;
+  animation-duration: 1.8s;
+}
+
+.jelly-rank-1 .jelly-eye,
+.jelly-rank-2 .jelly-eye,
+.jelly-rank-3 .jelly-eye {
+  width: 9px;
+  height: 12px;
+}
+
+.ranking-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ranking-row {
+  background: rgba(255,255,255,.65);
+  border-radius: 15px;
+}
+
+.ranking-row:first-child {
+  background: linear-gradient(100deg, #fff1bd, #fff9e7);
+}
+
+.ranking-row:nth-child(2) {
+  background: linear-gradient(100deg, #eee8ff, #faf8ff);
+}
+
+.ranking-row:nth-child(3) {
+  background: linear-gradient(100deg, #ffe8dc, #fff8f3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after,
+  .jelly-avatar,
+  .jelly-eye::after {
+    animation: none !important;
+  }
+}
