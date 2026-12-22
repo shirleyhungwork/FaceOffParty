@@ -363,6 +363,56 @@ function showJoinSetup(code=''){
 }
 
 
+function renderLobby(){
+  if(!roomSnapshot)return;
+
+  const players=roomSnapshot.players||[];
+
+  show(`
+    <div class="big">🎉</div>
+    <h1>Party Lobby</h1>
+    <div class="code">${esc(roomSnapshot.code)}</div>
+
+    <h2>Players (${players.length})</h2>
+
+    <div class="panel">
+      ${players.length
+        ? players.map(p=>`
+          <div class="player-row">
+            <span>${esc(p.avatar||'👤')}</span>
+            <strong>${esc(p.name)}</strong>
+            <span class="muted">
+              ${p.reconnecting?'Reconnecting…':p.online?'Connected':'Waiting'}
+            </span>
+            ${p.ready?'<span>Ready ✓</span>':''}
+          </div>
+        `).join('')
+        : '<p>No players have joined yet.</p>'
+      }
+    </div>
+
+    ${isVisitor
+      ? '<p>Enter your name to join the party.</p>'
+      : '<p>Waiting for players to join…</p>'
+    }
+
+    <p id="toast" class="error"></p>
+  `);
+}
+
+
+function roomError(error){
+  const messages={
+    not_found:'Room not found. Please check the room code.',
+    in_progress:'This party has already started.',
+    room_full:'This party is full.',
+    unauthorized:'Unable to join this party.'
+  };
+
+  return messages[error]||'Unable to enter the party.';
+}
+
+
 function gameCountdown(data){
   show(`<div class="big">${Number(data?.n)||'3'}</div><h2>${esc(GAMES[data?.game]||'Get ready')}</h2><p>Get ready to play!</p>`);
 }
