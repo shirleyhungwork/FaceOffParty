@@ -147,7 +147,13 @@ const pub=path.join(__dirname,'..','public');if(fs.existsSync(pub))app.use(expre
 
 const server=http.createServer(app);
 const io=new Server(server,{cors:{origin:process.env.CORS_ORIGIN||'*'}});
-const snap=(r:Room)=>({code:r.code,mode:r.mode,max:r.max,hostId:r.hostId,state:r.state,
+const snap=(r:Room)=>({
+  code:r.code,
+  mode:r.mode,
+  max:r.max,
+  hostId:r.hostId,
+  state:r.state,
+  activeGame:r.activeGame || null,
   players:[...r.players.values()].map(p=>({
     id:p.id,
     name:p.name,
@@ -563,6 +569,8 @@ async function session(r: Room) {
     }
 
     for (const g of selectedGames) {
+      r.activeGame = g;
+      push(r);
       // Recheck player count before starting each game.
       if (onlineCount() < GAME_MIN_PLAYERS[g]) {
         continue;
@@ -586,6 +594,10 @@ async function session(r: Room) {
         });
 
         await sleep(6000);
+
+        r.activeGame = undefined;
+        push(r);
+
         continue;
       }
 
@@ -607,6 +619,10 @@ async function session(r: Room) {
         });
 
         await sleep(6000);
+
+        r.activeGame = undefined;
+        push(r);
+
         continue;
       }
 
@@ -628,6 +644,10 @@ async function session(r: Room) {
         });
 
         await sleep(6000);
+
+        r.activeGame = undefined;
+        push(r);
+
         continue;
       }
 
@@ -678,6 +698,10 @@ async function session(r: Room) {
       });
 
       await sleep(6000);
+
+      r.activeGame = undefined;
+      push(r);
+
     }
 
     // SESSION CHAMPION
@@ -720,7 +744,9 @@ async function session(r: Room) {
   } finally {
     // Always restore the room, even if a game throws an error.
     r.state = 'lobby';
+
     r.sessionRunning = false;
+    r.activeGame = undefined;
 
     push(r);
   }

@@ -70,4 +70,5 @@ export type Room = {
   active: number;
   expiryTimer?: ReturnType<typeof setTimeout>;
   sessionRunning?: boolean;
+  activeGame?: string;
 };
