@@ -387,6 +387,24 @@ io.on('connection',s=>{
   });
 
 
+  s.on('room:ready',(ready:boolean,cb?:Function)=>{
+    const r=rooms.get(s.data.code);
+    if(!r)return cb?.({error:'not_found'});
+    if(r.state!=='lobby')return cb?.({error:'in_progress'});
+
+    const p=r.players.get(uid);
+    if(!p)return cb?.({error:'unauthorized'});
+    if(!p.online || p.reconnecting){
+      return cb?.({error:'not_connected'});
+    }
+
+    p.ready=!!ready;
+    push(r);
+
+    cb?.({ok:true,ready:p.ready});
+  });
+
+
   s.on('room:kick',(id:string)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid||id===uid||r.state!=='lobby')return;
     const p=r.players.get(id);
     if(!p)return;
@@ -397,6 +415,39 @@ io.on('connection',s=>{
     }
     r.players.delete(id);push(r);
   });
+
+
+  s.on('room:cancel',(cb?:Function)=>{
+    const r=rooms.get(s.data.code);
+
+    if(!r)return cb?.({error:'not_found'});
+    if(r.hostId!==uid)return cb?.({error:'not_host'});
+    if(r.state!=='lobby')return cb?.({error:'in_progress'});
+
+    // Notify everyone before removing the room.
+    io.to(r.code).emit('room:cancelled');
+
+    if(r.expiryTimer){
+      clearTimeout(r.expiryTimer);
+      r.expiryTimer=undefined;
+    }
+
+    for(const p of r.players.values()){
+      if(p.reconnectTimer){
+        clearTimeout(p.reconnectTimer);
+        p.reconnectTimer=undefined;
+      }
+    }
+
+    rooms.delete(r.code);
+
+    pool.query('DELETE FROM rooms WHERE code=$1',[r.code])
+      .catch(e=>console.error('Failed to delete cancelled room:',e));
+
+    cb?.({ok:true});
+  });
+
+
 	s.on('room:leave',(cb?:Function)=>{
   const r=rooms.get(s.data.code);
   if(!r)return cb?.({ok:true});

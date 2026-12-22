@@ -40,7 +40,7 @@ function clearSavedRoom(){
 }
 
 
-let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false;
+let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false,visitorNameDraft='',visitorNameError='';
 let tab7State=null,tab7ClockTimer=null,tab7ClockOffset=0,tab7Notice='',tab7LastFoulId='',tab7SubmittedTurnId=null,tab7NoticeTimer=null,tab7AudioContext=null;
 
 function show(html){ui.innerHTML=html;ui.scrollTop=0;}
@@ -127,6 +127,21 @@ function connectSocket(onConnected){
     roomSnapshot=null;
     roomCode='';
     landing('The host removed you from this room.');
+  });
+
+  socket.on('room:cancelled',()=>{
+    clearSavedRoom();
+    roomSnapshot=null;
+    roomCode='';
+    isHost=false;
+    isVisitor=false;
+  
+    if(socket){
+      socket.disconnect();
+      socket=null;
+    }
+  
+    landing('The host cancelled this party.');
   });
 
   socket.on('game:intro',data=>gameIntro(data));
@@ -383,47 +398,303 @@ function returnToVisitorLobby(message=''){
 }
 
 
-function renderLobby(message=''){
+function startGame(){
+  if(!socket)return;
+
+  socket.emit('room:start',result=>{
+    if(!result?.ok){
+      toast(roomError(result?.error));
+    }
+  });
+}
+
+
+function toggleReady(){
+  if(!socket||!roomSnapshot)return;
+
+  const me=roomSnapshot.players.find(p=>p.id===uid);
+  if(!me)return;
+
+  socket.emit('room:ready',!me.ready,result=>{
+    if(!result?.ok){
+      toast(roomError(result?.error));
+    }
+  });
+}
+
+
+function kickPlayer(id){
+  if(!socket||!isHost)return;
+
+  if(!confirm('Remove this player from the party?'))return;
+
+  socket.emit('room:kick',id);
+}
+
+
+function cancelRoom(){
+  if(!socket||!isHost)return;
+
+  if(!confirm('Cancel this party? Everyone will be removed.'))return;
+
+  socket.emit('room:cancel',result=>{
+    if(!result?.ok){
+      toast(roomError(result?.error));
+    }
+  });
+}
+
+
+function leaveRoom(){
+  if(!socket)return;
+
+  socket.emit('room:leave',result=>{
+    if(!result?.ok){
+      toast(roomError(result?.error));
+      return;
+    }
+
+    clearSavedRoom();
+    roomSnapshot=null;
+    roomCode='';
+    isHost=false;
+    isVisitor=false;
+    socket.disconnect();
+    socket=null;
+    landing('You left the party.');
+  });
+}
+
+
+async function copyInviteLink(){
+  const link=`${location.origin}/?room=${roomCode}`;
+
+  try{
+    await navigator.clipboard.writeText(link);
+    toast('Invitation link copied!');
+  }catch(e){
+    const field=$('#inviteLink');
+    if(field){
+      field.focus();
+      field.select();
+      toast('Copy the selected invitation link.');
+    }
+  }
+}
+
+
+function startVisitorRegistration(){
+  const name=$('#visitorName')?.value.trim().replace(/\s+/g,' ')||'';
+
+  if(!name){
+    visitorNameError='Please enter your name.';
+    renderLobby();
+    return;
+  }
+
+  visitorNameDraft=name;
+  visitorNameError='';
+  joinAsPlayer();
+}
+
+
+async function joinAsPlayer(){
+  const name=visitorNameDraft;
+
+  if(!name)return;
+
+  const btn=$('#visitorReadyBtn');
+  if(btn)btn.disabled=true;
+
+  try{
+    await guest(name);
+
+    // Replace the visitor socket with an authenticated socket.
+    if(socket){
+      socket.disconnect();
+      socket=null;
+    }
+
+    isVisitor=false;
+
+    connectSocket(()=>{
+      socket.emit('room:join',roomCode,result=>{
+        if(!result?.ok){
+          // Keep the guest on the same lobby screen.
+          if(result?.error==='duplicate_name'){
+            return reconnectVisitor(
+              'That name is already taken. Please choose another.'
+            );
+          }
+
+          if(result?.error==='in_progress'){
+            return reconnectVisitor(
+              'This party has already started.'
+            );
+          }
+
+          return reconnectVisitor(roomError(result?.error));
+        }
+
+        visitorNameError='';
+        roomSnapshot=result.room;
+        isHost=false;
+        saveRoomCode(roomCode);
+        renderLobby();
+      });
+    });
+
+  }catch(e){
+    visitorNameError=e.message||'Unable to register your name.';
+    renderLobby();
+  }
+}
+
+
+function reconnectVisitor(message){
+  if(socket){
+    socket.disconnect();
+    socket=null;
+  }
+
+  visitorNameError=message;
+  isVisitor=true;
+
+  const savedToken=token;
+  token='';
+
+  connectSocket(()=>{
+    socket.emit('room:visit',roomCode,result=>{
+      token=savedToken;
+
+      if(!result?.ok){
+        landing(roomError(result?.error));
+        return;
+      }
+
+      roomSnapshot=result.room;
+      isHost=false;
+      renderLobby();
+    });
+  });
+
+  token=savedToken;
+}
+
+
+function renderLobby(){
   if(!roomSnapshot)return;
 
   const players=roomSnapshot.players||[];
+  const me=players.find(p=>p.id===uid);
+  const inviteLink=`${location.origin}/?room=${roomCode}`;
 
   show(`
     <div class="big">🎉</div>
     <h1>Party Lobby</h1>
-    <div class="code">${esc(roomSnapshot.code)}</div>
 
-    <h2>Players (${players.length})</h2>
+    <div class="code">${esc(roomCode)}</div>
 
     <div class="panel">
-      ${players.map(p=>`
-        <div class="player-row">
-          <span>${esc(p.avatar||'👤')}</span>
-          <strong>${esc(p.name)}</strong>
-          <span class="muted">
-            ${p.reconnecting?'Reconnecting…':p.online?'Connected':'Offline'}
-          </span>
-          ${p.ready?'<span>Ready ✓</span>':''}
-        </div>
-      `).join('')}
+      <h2>Invite Players</h2>
+
+      ${qrData
+        ? `<img class="qr" src="${qrData}" alt="Room QR code">`
+        : ''
+      }
+
+      <input id="inviteLink" readonly
+        value="${esc(inviteLink)}">
+
+      <button onclick="copyInviteLink()">
+        Copy Invitation Link
+      </button>
+
+      <p class="muted">
+        Share the link or QR code with your friends.
+      </p>
     </div>
 
     ${isVisitor?`
       <div class="panel">
-        <h2>Join this party</h2>
-        <label>Your name</label>
-        <input id="visitorName" maxlength="16"
+        <h2>Join the Party</h2>
+
+        <input id="visitorName"
+          maxlength="16"
           autocomplete="nickname"
-          placeholder="Enter your name">
-        <button id="visitorReadyBtn" onclick="joinAsPlayer()">
+          placeholder="Enter your name"
+          value="${esc(visitorNameDraft)}"
+          onkeydown="if(event.key==='Enter')startVisitorRegistration()">
+
+        <button id="visitorReadyBtn"
+          onclick="startVisitorRegistration()">
           Ready
         </button>
+
+        <p id="nameError" class="error">
+          ${esc(visitorNameError)}
+        </p>
       </div>
     `:`
-      <p>Waiting for players to join…</p>
+      <div class="panel">
+        <h2>Your Status</h2>
+
+        <p>
+          ${me?.ready?'You are Ready ✓':'You are Not Ready'}
+        </p>
+
+        ${!isHost?`
+          <button onclick="toggleReady()">
+            ${me?.ready?'Not Ready':'Ready'}
+          </button>
+        `:''}
+      </div>
     `}
 
-    <p id="toast" class="error">${esc(message)}</p>
+    <h2>Players (${players.length})</h2>
+
+    <div class="players">
+      ${players.map(p=>`
+        <div class="player">
+          <div>
+            <strong>${esc(p.avatar||'👤')} ${esc(p.name)}</strong>
+            <br>
+            <small>
+              ${p.reconnecting
+                ? 'Reconnecting…'
+                : p.online?'Connected':'Offline'}
+              · ${p.ready?'Ready':'Not Ready'}
+            </small>
+          </div>
+
+          ${isHost && p.id!==uid ? `
+            <button class="danger"
+              onclick="kickPlayer('${esc(p.id)}')">
+              Kick
+            </button>
+          `:''}
+        </div>
+      `).join('')}
+    </div>
+
+    ${isHost?`
+      <div class="panel">
+        <button onclick="startGame()"
+          ${players.filter(p=>p.online&&p.ready&&!p.reconnecting).length<2?'disabled':''}>
+          Start Game
+        </button>
+
+        <button class="danger" onclick="cancelRoom()">
+          Cancel Party
+        </button>
+      </div>
+    `:!isVisitor?`
+      <button class="secondary" onclick="leaveRoom()">
+        Leave Room
+      </button>
+    `:''}
+
+    <p id="toast" class="error"></p>
   `);
 }
 
@@ -434,7 +705,9 @@ function roomError(error){
     in_progress:'This party has already started.',
     room_full:'This party is full.',
     unauthorized:'Unable to join this party.',
-    duplicate_name:'That name is already taken.'
+    duplicate_name:'That name is already taken.',
+    not_host:'Only the host can perform this action.',
+    not_connected:'Please reconnect before changing your status.'
   };
 
   return messages[error]||'Unable to join the party. Please try again.';
