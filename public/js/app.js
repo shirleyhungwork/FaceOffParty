@@ -49,10 +49,6 @@ function landing(message=''){
   if(socket){socket.disconnect();socket=null;}
   show(`<div class="big">🎉</div><h1>FaceOffParty</h1>
   <p>Four fast party games. Everyone plays on their own device.</p>
-  <div class="mode-grid">
-    <button class="mode ${selectedMode==='online'?'selected':''}" onclick="chooseMode('online')"><span class="emoji">🌐</span><strong>Online</strong><small>Play from anywhere</small></button>
-    <button class="mode ${selectedMode==='in-person'?'selected':''}" onclick="chooseMode('in-person')"><span class="emoji">🎉</span><strong>In-person</strong><small>Play together in one place</small></button>
-  </div>
   <div class="panel">
     <h2>Create a room</h2>
     <input id="createName" maxlength="16" autocomplete="nickname" placeholder="Your player name">
@@ -65,7 +61,7 @@ function landing(message=''){
     <div><button onclick="joinRoom()">Join room</button></div>
   </div>
   <p id="toast" class="error">${esc(message)}</p>
-  <p class="muted">Online and In-person use the same room-code system.</p>`);
+  );
 }
 function chooseMode(mode){selectedMode=mode;landing();}
 function getName(id){return ($('#'+id)?.value||'').trim().slice(0,16);}
