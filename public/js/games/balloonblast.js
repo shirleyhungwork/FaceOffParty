@@ -83,6 +83,7 @@ function bbSubmitGuess() {
   });
 }
 
+
 function bbRender() {
   if (!bbState) return;
 
@@ -170,20 +171,19 @@ function bbRender() {
     </div>
   `);
 
-
-  const uiRoot=document.querySelector('#ui');
-  const guessInput=document.querySelector('#bbGuess');
+  // Mobile keyboard: keep the input from causing layout zoom/scroll issues.
+  const uiRoot = document.querySelector('#ui');
+  const guessInput = document.querySelector('#bbGuess');
 
   uiRoot?.classList.remove('bb-input-focused');
 
-  if(uiRoot&&guessInput){
-    guessInput.addEventListener('focus',()=>{
+  if (uiRoot && guessInput) {
+    guessInput.addEventListener('focus', () => {
       uiRoot.classList.add('bb-input-focused');
     });
 
-    guessInput.addEventListener('blur',()=>{
+    guessInput.addEventListener('blur', () => {
       uiRoot.classList.remove('bb-input-focused');
     });
   }
-
 }

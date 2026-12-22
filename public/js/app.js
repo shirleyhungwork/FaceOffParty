@@ -326,8 +326,10 @@ async function createRoom(){
 }
 
 
-async function joinRoom(){
-  const code=($('#joinCode')?.value||'').trim().toUpperCase();
+async function joinRoom(inviteCode=''){
+  const code=String(
+    inviteCode||$('#joinCode')?.value||''
+  ).trim().toUpperCase().replace(/[\s-]/g,'');
 
   if(!/^[A-HJ-NP-Z2-9]{5}$/.test(code)){
     toast('Enter a valid 5-character room code.');
@@ -1469,30 +1471,52 @@ function initBackdrop(){
 initBackdrop();
 loadIdentity();
 
-const inviteCode=new URLSearchParams(location.search).get('room');
-const savedRoom=localStorage.getItem(ROOM_KEY);
+
+const inviteCode = new URLSearchParams(location.search).get('room');
+const savedRoom = localStorage.getItem(ROOM_KEY);
 
 landing();
 
-(async()=>{
-  // Renew the saved identity before attempting socket reconnection.
-  if(token&&uid&&playerName){
-    try{
+(async () => {
+  // Invitation links take priority over an older saved room.
+  if (inviteCode) {
+    const code = String(inviteCode)
+      .trim()
+      .toUpperCase()
+      .replace(/[\s-]/g, '');
+
+    if (!/^[A-HJ-NP-Z2-9]{5}$/.test(code)) {
+      showJoinSetup(code);
+      toast('This invitation has an invalid room code.');
+      return;
+    }
+
+    // Enter the party as a visitor.
+    // They can register their player name in the lobby.
+    showJoinSetup(code);
+    await joinRoom();
+    return;
+  }
+
+  // Renew the saved identity before attempting reconnection.
+  if (token && uid && playerName) {
+    try {
       await restoreIdentity();
-    }catch(e){
-      console.warn('Could not restore saved identity:',e);
+    } catch (e) {
+      console.warn('Could not restore saved identity:', e);
 
       // Keep the saved player name so the player can create
       // a replacement identity without manually clearing storage.
-      token='';
-      uid='';
+      token = '';
+      uid = '';
     }
   }
 
-  if(token&&uid&&playerName&&savedRoom){
-
-    roomCode=savedRoom.toUpperCase();
-    showingFinal=false;
+  // Restore the player's previous room if no invitation link
+  // was supplied.
+  if (token && uid && playerName && savedRoom) {
+    roomCode = savedRoom.toUpperCase();
+    showingFinal = false;
 
     show(`
       <div class="big">🔄</div>
@@ -1503,31 +1527,28 @@ landing();
       <p id="toast"></p>
     `);
 
-    connectSocket(()=>{
-      socket.emit('room:join',roomCode,result=>{
-
-        if(!result?.ok){
+    connectSocket(() => {
+      socket.emit('room:join', roomCode, result => {
+        if (!result?.ok) {
           clearSavedRoom();
-          roomSnapshot=null;
-          roomCode='';
+          roomSnapshot = null;
+          roomCode = '';
           landing(roomError(result?.error));
           return;
         }
 
-        roomSnapshot=result.room;
-        isHost=result.room.hostId===uid;
+        roomSnapshot = result.room;
+        isHost = result.room.hostId === uid;
 
-        if(result.room.state==='lobby'){
+        if (result.room.state === 'lobby') {
           renderLobby();
-        }else{
+        } else {
           requestGameResume();
         }
       });
     });
 
-  }else if(inviteCode){
-
-    showJoinSetup(inviteCode.toUpperCase());
-
+  } else {
+    landing();
   }
 })();

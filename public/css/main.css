@@ -129,3 +129,31 @@ display: none;
 }
 }
 
+
+/* Mobile keyboard: prevent automatic input zoom */
+@media (max-width: 700px) {
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+  
+    body {
+      align-items: flex-start;
+      padding-top: max(8px, env(safe-area-inset-top));
+    }
+  
+    #ui {
+      max-height: calc(100dvh - 16px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  
+    #ui input,
+    #ui select,
+    #ui textarea {
+      font-size: 16px !important;
+      line-height: 1.25;
+      min-height: 44px;
+      scroll-margin-block: 10px;
+    }
+  }
+  

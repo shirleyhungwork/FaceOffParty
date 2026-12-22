@@ -156,3 +156,24 @@
     font-size:1.25rem;
   }
 }
+
+@media (max-width: 700px) {
+  #ui.bb-input-focused .bb-balloon-wrap,
+  #ui.bb-input-focused .bb-players {
+    display: none !important;
+  }
+
+  #ui.bb-input-focused .bb-range {
+    margin: 5px 0;
+    padding: 7px;
+  }
+
+  #ui.bb-input-focused .bb-range strong {
+    font-size: 1.3rem;
+  }
+
+  .bb-input input {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+}
