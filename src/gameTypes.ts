@@ -8,6 +8,7 @@ export type Player = {
   online: boolean;
   reconnecting?: boolean;
   reconnectTimer?: ReturnType<typeof setTimeout>;
+  ready?: boolean;
   total: number;
 };
 
