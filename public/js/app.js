@@ -49,7 +49,7 @@ async function api(url,options={}){
 
 async function createRoom(){
   const btn=$('#createBtn');
-  const name=getName('createName');
+  const name=$('#createName')?.value.trim()||'';
 
   if(!name){
     toast('Please enter your name.');
