@@ -822,6 +822,10 @@ async function session(r: Room) {
         continue;
       }
 
+      // Show the demo and wait for the Ready Check before starting.
+      io.to(r.code).emit('game:intro', { game: g });
+      await waitForGameReady(r, g);
+
       // BALLOON BLAST
       if (g === 'balloonblast') {
         const rows = await balloonBlastGame.play(r);
