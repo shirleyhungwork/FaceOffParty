@@ -86,9 +86,9 @@ function renderTab7(){
   const current=players.find(p=>p.id===s.activePlayerId);
   const myTurn=s.activePlayerId===uid;
   const submitted=tab7SubmittedTurnId===s.turnId;
-
   const count=Number(s.number)||1;
   const masked=count>17;
+
   const numberOpacity=Math.max(
     0.2,
     1-((Math.min(count,17)-1)/16)*0.8
@@ -100,28 +100,37 @@ function renderTab7(){
       Count in order. Multiples of 7 or numbers containing 7 require CLAP!
     </p>
 
-    <div class="tab7-grid">
-      ${players.map(p=>`
-        <div class="tab7-tile
-          ${p.id===s.activePlayerId?'turn':''}
-          ${p.eliminated?'eliminated':''}
-          ${p.id===tab7LastFoulId?'foul':''}">
-          <span class="tab7-avatar">${esc(p.avatar||'')}</span>
-          <span class="tab7-name">${esc(p.name)}</span>
-          <small class="muted">
-            ${p.eliminated?'ELIMINATED':
-              p.id===s.activePlayerId?'YOUR TURN':
-              p.online?'IN GAME':'OFFLINE'}
-          </small>
-        </div>
-      `).join('')}
+    <div class="panel" style="margin:20px auto;text-align:center">
+      <div class="muted">ROUND ${Number(s.round)||1}</div>
+
+      <div class="tab7-count"
+        style="opacity:${masked?0:numberOpacity};
+        transition:opacity .4s ease">
+        ${masked?'?':count}
+      </div>
+
+      <div class="muted">CURRENT NUMBER</div>
+      ${masked
+        ?'<p class="muted">Keep counting! The number is hidden.</p>'
+        :''}
     </div>
 
-    <h2>
-      ${myTurn?'🎯 YOUR TURN!':
-        current?`${esc(current.avatar)} ${esc(current.name)}'s turn`:
-        'Round restarting…'}
-    </h2>
+    <div class="tab7-turn-status"
+      style="text-align:center;padding:20px 10px">
+      <h1 style="font-size:clamp(28px,7vw,42px)">
+        ${myTurn
+          ? '🎯 YOUR TURN!'
+          : current
+            ? `${esc(current.name)}'s turn`
+            : 'Round restarting…'}
+      </h1>
+
+      <p class="muted">
+        ${myTurn
+          ? 'Call the number or clap!'
+          : 'Wait for your turn.'}
+      </p>
+    </div>
 
     <div class="big" id="tab7Clock">
       ${s.activePlayerId?'5.0s':'—'}
@@ -130,30 +139,19 @@ function renderTab7(){
 
     <div class="tab7-actions">
       <button id="tab7Call"
-		style="touch-action:manipulation"
-		onpointerdown="tab7Action('call',event)"
+        style="touch-action:manipulation"
+        onpointerdown="tab7Action('call',event)"
         ${!myTurn||submitted?'disabled':''}>
         CALL NUMBER
       </button>
 
       <button id="tab7Clap"
-		class="clap"
-		style="touch-action:manipulation"
-		onpointerdown="tab7Action('clap',event)"
+        class="clap"
+        style="touch-action:manipulation"
+        onpointerdown="tab7Action('clap',event)"
         ${!myTurn||submitted?'disabled':''}>
         👏 CLAP
       </button>
-    </div>
-
-    <div class="panel" style="margin-top:12px">
-      <div class="muted">ROUND ${Number(s.round)||1}</div>
-      <div class="tab7-count"
-        style="opacity:${masked?0:numberOpacity};
-        transition:opacity .4s ease">
-        ${masked?'?':count}
-      </div>
-      <div class="muted">CURRENT NUMBER</div>
-      ${masked?'<p class="muted">Keep counting! The number is hidden.</p>':''}
     </div>
 
     <div class="tab7-notice" id="tab7Notice">
@@ -184,6 +182,7 @@ function renderTab7(){
     el.textContent=(left/1000).toFixed(1)+'s';
   },100);
 }
+
 
 
 function tab7Action(action, event) {
