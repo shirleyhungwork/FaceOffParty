@@ -320,69 +320,6 @@ async function joinRoom(){
 }
 
 
-async function joinAsPlayer(){
-  const name=$('#visitorName')?.value.trim().replace(/\s+/g,' ')||'';
-
-  if(!name){
-    toast('Please enter your name.');
-    return;
-  }
-
-  const btn=$('#visitorReadyBtn');
-  if(btn)btn.disabled=true;
-
-  try{
-    // Create or restore the guest's authenticated identity.
-    await guest(name);
-
-    // Replace the visitor socket with an authenticated socket.
-    if(socket){
-      socket.disconnect();
-      socket=null;
-    }
-
-    isVisitor=false;
-
-    show(`
-      <div class="big">🚪</div>
-      <h1>Joining party...</h1>
-      <div class="code">${esc(roomCode)}</div>
-      <p id="toast">Registering your player...</p>
-    `);
-
-    connectSocket(()=>{
-      socket.emit('room:join',roomCode,result=>{
-        if(!result?.ok){
-          if(result?.error==='duplicate_name'){
-            return returnToVisitorLobby(
-              'That name is already taken. Please choose another.'
-            );
-          }
-
-          if(result?.error==='room_full'){
-            landing('This party is full.');
-            return;
-          }
-
-          landing(roomError(result?.error));
-          return;
-        }
-
-        roomSnapshot=result.room;
-        isHost=result.room.hostId===uid;
-        saveRoomCode(roomCode);
-        renderLobby();
-      });
-    });
-
-  }catch(e){
-    isVisitor=true;
-    if(btn)btn.disabled=false;
-    toast(e.message||'Unable to join party.');
-  }
-}
-
-
 function returnToVisitorLobby(message=''){
   if(socket){
     socket.disconnect();
@@ -559,7 +496,6 @@ async function joinAsPlayer(){
     connectSocket(()=>{
       socket.emit('room:join',roomCode,result=>{
         if(!result?.ok){
-          // Keep the guest on the same lobby screen.
           if(result?.error==='duplicate_name'){
             return reconnectVisitor(
               'That name is already taken. Please choose another.'
@@ -567,9 +503,14 @@ async function joinAsPlayer(){
           }
 
           if(result?.error==='in_progress'){
-            return reconnectVisitor(
-              'This party has already started.'
-            );
+            // Do not downgrade an authenticated returning player
+            // to a visitor just because the room is playing.
+            show(`
+              <div class="big">🔄</div>
+              <h2>Reconnecting to your game...</h2>
+              <p>Your player identity could not be matched.</p>
+            `);
+            return;
           }
 
           return reconnectVisitor(roomError(result?.error));
@@ -577,11 +518,17 @@ async function joinAsPlayer(){
 
         visitorNameError='';
         roomSnapshot=result.room;
-        isHost=false;
+        isHost=result.room.hostId===uid;
         saveRoomCode(roomCode);
-        renderLobby();
+
+        // A reconnect during gameplay must not replace the game screen.
+        if(result.room.state==='lobby'){
+          renderLobby();
+        }
+        // If playing, leave the existing game UI untouched.
       });
     });
+
 
   }catch(e){
     visitorNameError=e.message||'Unable to register your name.';
