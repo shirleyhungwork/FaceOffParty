@@ -440,13 +440,42 @@ function returnToVisitorLobby(message=''){
 }
 
 
-function startGame(){
-  if(!socket)return;
 
-  socket.emit('room:start',result=>{
+let startRequestPending = false;
+
+function startGame(){
+  if(!socket || startRequestPending) return;
+
+  startRequestPending = true;
+
+  const btn = document.querySelector(
+    '.lobby-main button[onclick="startGame()"]'
+  );
+
+  if(btn){
+    btn.disabled = true;
+    btn.textContent = 'Starting...';
+  }
+
+  socket.emit('room:start', result => {
     if(!result?.ok){
+      startRequestPending = false;
+
+      if(roomSnapshot?.state === 'lobby'){
+        renderLobby();
+      }
+
       toast(roomError(result?.error));
+      return;
     }
+
+    // Replace the old lobby screen immediately.
+    show(`
+      <div class="big">🎮</div>
+      <h1>Starting Party!</h1>
+      <p>Preparing the first game...</p>
+      <p class="muted">Please wait.</p>
+    `);
   });
 }
 
