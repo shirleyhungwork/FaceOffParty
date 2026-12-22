@@ -43,7 +43,11 @@ function clearSavedRoom(){
 let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false,visitorNameDraft='',visitorNameError='';
 let tab7State=null,tab7ClockTimer=null,tab7ClockOffset=0,tab7Notice='',tab7LastFoulId='',tab7SubmittedTurnId=null,tab7NoticeTimer=null,tab7AudioContext=null;
 
-function show(html){ui.innerHTML=html;ui.scrollTop=0;}
+function show(html){
+  ui.classList.remove('lobby-screen');
+  ui.innerHTML=html;
+  ui.scrollTop=0;
+}
 
 
 function toast(message){const el=$('#toast');if(el)el.textContent=message||'';}
@@ -492,26 +496,22 @@ async function copyInviteLink(){
 
 
 async function shareRoom(){
-  const link=`${location.origin}/?room=${roomCode}`;
+  const inviteLink=`${location.origin}/?room=${roomCode}`;
 
   if(navigator.share){
     try{
       await navigator.share({
         title:'Join my FaceOffParty!',
-        text:`Join my party with room code ${roomCode}.`,
-        url:link
+        text:`Join my party! Room code: ${roomCode}`,
+        url:inviteLink
       });
-      return;
-    }catch(e){
-      if(e.name==='AbortError')return;
+    }catch(err){
+      if(err.name!=='AbortError'){
+        copyInviteLink();
+      }
     }
-  }
-
-  try{
-    await navigator.clipboard.writeText(link);
-    toast('Invitation link copied!');
-  }catch(e){
-    toast('Unable to share. Room code: '+roomCode);
+  }else{
+    copyInviteLink();
   }
 }
 
@@ -625,110 +625,124 @@ function renderLobby(){
   show(`
     <div class="big">🎉</div>
     <h1>Party Lobby</h1>
-
     <div class="code">${esc(roomCode)}</div>
 
-    <div class="panel">
-      <h2>Invite Players</h2>
-
-      ${qrData
-        ? `<img class="qr" src="${qrData}" alt="Room QR code">`
-        : ''
-      }
-
-      <input id="inviteLink" readonly
-        value="${esc(inviteLink)}">
-
-      <button onclick="copyInviteLink()">
-        Copy Invitation Link
+    <div class="lobby-mobile-share">
+      <button onclick="shareRoom()">
+        Share Party Invitation
       </button>
-
-      <p class="muted">
-        Share the link or QR code with your friends.
-      </p>
     </div>
 
-    ${isVisitor?`
-      <div class="panel">
-        <h2>Join the Party</h2>
+    <div class="lobby-layout">
+      <div class="lobby-main">
 
-        <input id="visitorName"
-          maxlength="16"
-          autocomplete="nickname"
-          placeholder="Enter your name"
-          value="${esc(visitorNameDraft)}"
-          onkeydown="if(event.key==='Enter')startVisitorRegistration()">
+        ${isVisitor?`
+          <div class="panel">
+            <h2>Join the Party</h2>
 
-        <button id="visitorReadyBtn"
-          onclick="startVisitorRegistration()">
-          Ready
-        </button>
+            <input id="visitorName"
+              maxlength="16"
+              autocomplete="nickname"
+              placeholder="Enter your name"
+              value="${esc(visitorNameDraft)}"
+              onkeydown="if(event.key==='Enter')startVisitorRegistration()">
 
-        <p id="nameError" class="error">
-          ${esc(visitorNameError)}
-        </p>
-      </div>
-    `:`
-      <div class="panel">
-        <h2>Your Status</h2>
+            <button id="visitorReadyBtn"
+              onclick="startVisitorRegistration()">
+              Ready
+            </button>
 
-        <p>
-          ${me?.ready?'You are Ready ✓':'You are Not Ready'}
-        </p>
+            <p id="nameError" class="error">
+              ${esc(visitorNameError)}
+            </p>
+          </div>
+        `:`
+          <div class="panel">
+            <h2>Your Status</h2>
 
-        ${!isHost?`
-          <button onclick="toggleReady()">
-            ${me?.ready?'Not Ready':'Ready'}
+            <p>
+              ${me?.ready?'You are Ready ✓':'You are Not Ready'}
+            </p>
+
+            ${!isHost?`
+              <button onclick="toggleReady()">
+                ${me?.ready?'Not Ready':'Ready'}
+              </button>
+            `:''}
+          </div>
+        `}
+
+        <h2>Players (${players.length})</h2>
+
+        <div class="lobby-player-list">
+          <div class="players">
+            ${players.map(p=>`
+              <div class="player">
+                <div>
+                  <strong>${esc(p.avatar||'👤')} ${esc(p.name)}</strong>
+                  <br>
+                  <small>
+                    ${p.reconnecting
+                      ? 'Reconnecting…'
+                      : p.online?'Connected':'Offline'}
+                    · ${p.ready?'Ready':'Not Ready'}
+                  </small>
+                </div>
+
+                ${isHost && p.id!==uid ? `
+                  <button class="danger"
+                    onclick="kickPlayer('${esc(p.id)}')">
+                    Kick
+                  </button>
+                `:''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        ${isHost?`
+          <div class="panel">
+            <button onclick="startGame()"
+              ${players.filter(p=>p.online&&p.ready&&!p.reconnecting).length<2?'disabled':''}>
+              Start Game
+            </button>
+
+            <button class="danger" onclick="cancelRoom()">
+              Cancel Party
+            </button>
+          </div>
+        `:!isVisitor?`
+          <button class="secondary" onclick="leaveRoom()">
+            Leave Room
           </button>
         `:''}
+
+        <p id="toast" class="error"></p>
       </div>
-    `}
 
-    <h2>Players (${players.length})</h2>
+      <div class="lobby-invite">
+        <h2>Invite Players</h2>
 
-    <div class="players">
-      ${players.map(p=>`
-        <div class="player">
-          <div>
-            <strong>${esc(p.avatar||'👤')} ${esc(p.name)}</strong>
-            <br>
-            <small>
-              ${p.reconnecting
-                ? 'Reconnecting…'
-                : p.online?'Connected':'Offline'}
-              · ${p.ready?'Ready':'Not Ready'}
-            </small>
-          </div>
+        ${qrData
+          ? `<img class="qr" src="${qrData}" alt="Room QR code">`
+          : ''
+        }
 
-          ${isHost && p.id!==uid ? `
-            <button class="danger"
-              onclick="kickPlayer('${esc(p.id)}')">
-              Kick
-            </button>
-          `:''}
-        </div>
-      `).join('')}
+        <input id="inviteLink" readonly
+          value="${esc(inviteLink)}">
+
+        <button onclick="copyInviteLink()">
+          Copy Invitation Link
+        </button>
+
+        <p class="muted">
+          Share the link or scan the QR code to join.
+        </p>
+      </div>
     </div>
-
-    ${isHost?`
-      <div class="panel">
-        <button onclick="startGame()"
-          ${players.filter(p=>p.online&&p.ready&&!p.reconnecting).length<2?'disabled':''}>
-          Start Game
-        </button>
-
-        <button class="danger" onclick="cancelRoom()">
-          Cancel Party
-        </button>
-      </div>
-    `:!isVisitor?`
-      <button class="secondary" onclick="leaveRoom()">
-        Leave Room
-      </button>
-    `:''}
-
-    <p id="toast" class="error"></p>
   `);
+
+  ui.classList.add('lobby-screen');
 }
 
 
