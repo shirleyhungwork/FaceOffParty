@@ -6,6 +6,7 @@ const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖',
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
 const ROOM_KEY='faceoffparty.room';
+let isVisitor=false;
 
 function loadIdentity(){
   try{
@@ -88,7 +89,6 @@ async function guest(name){
 }
 
 
-
 function connectSocket(onConnected){
   if(typeof window.io!=='function'){
     throw new Error('The multiplayer connection library did not load. Please refresh the page.');
@@ -117,8 +117,8 @@ function connectSocket(onConnected){
   socket.on('room:update',room=>{
     roomSnapshot=room;
     roomCode=room.code;
-    isHost=room.hostId===uid;
-    saveRoomCode(room.code);
+    isHost=!isVisitor&&room.hostId===uid;
+    if(!isVisitor)saveRoomCode(room.code);
     if(!showingFinal)renderLobby();
   });
 
@@ -220,6 +220,60 @@ async function createRoom(){
     console.error('Create party failed:',e);
     if(btn)btn.disabled=false;
     toast('Could not create party: '+(e.message||'Unknown error'));
+  }
+}
+
+
+async function joinRoom(){
+  const code=($('#joinCode')?.value||'').trim().toUpperCase();
+
+  if(!/^[A-HJ-NP-Z2-9]{5}$/.test(code)){
+    toast('Enter a valid 5-character room code.');
+    return;
+  }
+
+  try{
+    roomCode=code;
+    roomSnapshot=null;
+    showingFinal=false;
+    isHost=false;
+
+    // Connect as a visitor, not as a registered player.
+    const savedToken=token;
+    token='';
+
+    show(`
+      <div class="big">🚪</div>
+      <h1>Entering party lobby</h1>
+      <div class="code">${esc(code)}</div>
+      <p id="toast">Connecting…</p>
+    `);
+
+    isVisitor=true;
+
+    connectSocket(()=>{
+      socket.emit('room:visit',code,result=>{
+        if(!result?.ok){
+          socket.disconnect();
+          socket=null;
+          token=savedToken;
+          roomCode='';
+          landing(roomError(result?.error));
+          return;
+        }
+
+        roomSnapshot=result.room;
+        isHost=false;
+        history.replaceState({},'',`/?room=${code}`);
+        renderLobby();
+      });
+    });
+
+    // Restore the saved token for later authenticated actions.
+    token=savedToken;
+
+  }catch(e){
+    landing(e.message);
   }
 }
 

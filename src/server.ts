@@ -1,6 +1,7 @@
 import express from 'express';import http from 'http';import {Server} from 'socket.io';import {Pool} from 'pg';
 import jwt from 'jsonwebtoken';import helmet from 'helmet';import cors from 'cors';import QRCode from 'qrcode';
-import fs from 'fs';import path from 'path';import {randomInt} from 'crypto';
+import fs from 'fs';import path from 'path';
+import {randomInt, randomUUID} from 'crypto';
 import type {Player as P, StandardRound as Round, Room} from './gameTypes';
 import {createTab7Game} from './games/tab7';
 import {createQuickDrawGame} from './games/quickdraw';
@@ -244,53 +245,107 @@ function finalizeDisconnect(r:Room,p:P){
   }
 }
 
-io.use((s,next)=>{try{const t:any=jwt.verify(String(s.handshake.auth?.token),SECRET);s.data.uid=t.uid;s.data.name=t.name;next();}catch{next(new Error('unauthorized'));}});
+io.use((s,next)=>{
+  const rawToken=String(s.handshake.auth?.token||'');
+
+  // Allow an unauthenticated visitor to view a lobby.
+  if(!rawToken){
+    s.data.uid=`visitor:${randomUUID()}`;
+    s.data.name='Visitor';
+    s.data.visitor=true;
+    return next();
+  }
+
+  try{
+    const t:any=jwt.verify(rawToken,SECRET);
+    s.data.uid=t.uid;
+    s.data.name=t.name;
+    s.data.visitor=false;
+    next();
+  }catch{
+    next(new Error('unauthorized'));
+  }
+});
+
+
 io.on('connection',s=>{
   const uid:string=s.data.uid;
   const attach=(r:Room,p:P)=>{
   
-	// Cancel the grace-period timer when the player reconnects.
-	if(p.reconnectTimer){
-		clearTimeout(p.reconnectTimer);
-		p.reconnectTimer=undefined;
-	}
+    // Cancel the grace-period timer when the player reconnects.
+    if(p.reconnectTimer){
+      clearTimeout(p.reconnectTimer);
+      p.reconnectTimer=undefined;
+    }
 
-	p.reconnecting=false;
-	  
-	if(r.expiryTimer){
-		clearTimeout(r.expiryTimer);
-		r.expiryTimer=undefined;
-	}
+    p.reconnecting=false;
+      
+    if(r.expiryTimer){
+      clearTimeout(r.expiryTimer);
+      r.expiryTimer=undefined;
+    }
 
-  p.sock=s.id;
-  p.online=true;
+    p.sock=s.id;
+    p.online=true;
 
-  // If the previous host is offline, the reconnecting
-  // player becomes host.
-  const currentHost=r.players.get(r.hostId);
+    // If the previous host is offline, the reconnecting player becomes host.
+    const currentHost=r.players.get(r.hostId);
 
-  if(!currentHost?.online){
-    r.hostId=p.id;
+    if(!currentHost?.online){
+      r.hostId=p.id;
+    }
+
+    s.data.code=r.code;
+    r.active=Date.now();
+
+    s.join(r.code);
+    push(r);
+	};
+
+  if(!s.data.visitor){
+    for(const r of rooms.values()){
+      const p=r.players.get(uid);
+      if(p){
+        attach(r,p);
+        break;
+      }
+    }
   }
 
-  s.data.code=r.code;
-  r.active=Date.now();
+  s.on('room:visit',(code:string,cb?:Function)=>{
+    const r=rooms.get(String(code||'').toUpperCase());
+  
+    if(!r)return cb?.({error:'not_found'});
+    if(r.state!=='lobby')return cb?.({error:'in_progress'});
+  
+    // A visitor can see the lobby without becoming a player.
+    s.data.visitor=true;
+    s.data.code=r.code;
+    s.join(r.code);
+  
+    cb?.({ok:true,room:snap(r)});
+  });
 
-  s.join(r.code);
-  push(r);
-	};
-  for(const r of rooms.values()){const p=r.players.get(uid);if(p){attach(r,p);break;}}   // reconnection
   s.on('room:join',(code:string,cb?:Function)=>{
-    const r=rooms.get(String(code||'').toUpperCase());if(!r)return cb?.({error:'not_found'});
+    if(s.data.visitor)return cb?.({error:'unauthorized'});
+    const r=rooms.get(String(code||'').toUpperCase());
+    if(!r)return cb?.({error:'not_found'});
     let p=r.players.get(uid);
     if(!p){if(r.state!=='lobby')return cb?.({error:'in_progress'});if(r.players.size>=r.max)return cb?.({error:'room_full'});
       p={id:uid,name:s.data.name,avatar:AVATARS[r.players.size%AVATARS.length],online:true,total:0};r.players.set(uid,p);}
-    attach(r,p);cb?.({ok:true,room:snap(r)});});
+    attach(r,p);cb?.({ok:true,room:snap(r)});
+  });
+
   s.on('room:kick',(id:string)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid||id===uid||r.state!=='lobby')return;
-    const p=r.players.get(id);if(!p)return;if(p.sock)io.sockets.sockets.get(p.sock)?.leave(r.code),io.to(p.sock).emit('room:kicked');if(p.reconnectTimer){
-  clearTimeout(p.reconnectTimer);
-  p.reconnectTimer=undefined;
-}r.players.delete(id);push(r);});
+    const p=r.players.get(id);
+    if(!p)return;
+    if(p.sock)io.sockets.sockets.get(p.sock)?.leave(r.code),io.to(p.sock).emit('room:kicked');
+    if(p.reconnectTimer){
+      clearTimeout(p.reconnectTimer);
+      p.reconnectTimer=undefined;
+    }
+    r.players.delete(id);push(r);
+  });
 	s.on('room:leave',(cb?:Function)=>{
   const r=rooms.get(s.data.code);
   if(!r)return cb?.({ok:true});
@@ -335,11 +390,17 @@ io.on('connection',s=>{
 	  return cb?.({error:'need_2_players'});
 	}
     cb?.({ok:true});session(r).catch(console.error);});
-  s.on('input',(e:{type:string;turnId?:number;[key:string]:any})=>{const r=rooms.get(s.data.code);if(!r)return;if(e?.type?.startsWith('fakeartist:')){fakeArtistGame.handleInput(r,uid,e);return;}if(e?.type?.startsWith('balloonblast:')){balloonBlastGame.handleInput(r, uid, e);return;}if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
+  s.on('input',(e:{type:string;turnId?:number;[key:string]:any})=>{
+    if(s.data.visitor)return;
+    const r=rooms.get(s.data.code);
+    if(!r)return;
+    if(e?.type?.startsWith('fakeartist:')){fakeArtistGame.handleInput(r,uid,e);return;}
+    if(e?.type?.startsWith('balloonblast:')){balloonBlastGame.handleInput(r, uid, e);return;}
+    if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
     if(r.round){
       const game=standardGames[r.round.game as keyof typeof standardGames];
       game?.handleInput(r.round,uid,String(e?.type));
-    }});
+  }});
 
 s.on('disconnect',()=>{
   const r=rooms.get(s.data.code);
