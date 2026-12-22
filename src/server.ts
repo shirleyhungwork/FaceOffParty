@@ -149,13 +149,15 @@ const server=http.createServer(app);
 const io=new Server(server,{cors:{origin:process.env.CORS_ORIGIN||'*'}});
 const snap=(r:Room)=>({code:r.code,mode:r.mode,max:r.max,hostId:r.hostId,state:r.state,
   players:[...r.players.values()].map(p=>({
-  id:p.id,
-  name:p.name,
-  avatar:p.avatar,
-  online:p.online,
-  reconnecting:!!p.reconnecting,
-  total:p.total
-}))});
+    id:p.id,
+    name:p.name,
+    avatar:p.avatar,
+    online:p.online,
+    reconnecting:!!p.reconnecting,
+    ready:!!p.ready,
+    total:p.total
+  }))
+});
 const push=(r:Room)=>io.to(r.code).emit('room:update',snap(r));
 
 function transferHost(r:Room){
@@ -327,15 +329,63 @@ io.on('connection',s=>{
     cb?.({ok:true,room:snap(r)});
   });
 
+  
   s.on('room:join',(code:string,cb?:Function)=>{
     if(s.data.visitor)return cb?.({error:'unauthorized'});
+
     const r=rooms.get(String(code||'').toUpperCase());
     if(!r)return cb?.({error:'not_found'});
+
     let p=r.players.get(uid);
-    if(!p){if(r.state!=='lobby')return cb?.({error:'in_progress'});if(r.players.size>=r.max)return cb?.({error:'room_full'});
-      p={id:uid,name:s.data.name,avatar:AVATARS[r.players.size%AVATARS.length],online:true,total:0};r.players.set(uid,p);}
-    attach(r,p);cb?.({ok:true,room:snap(r)});
+
+    // Only existing players can reconnect after the game starts.
+    if(!p && r.state!=='lobby'){
+      return cb?.({error:'in_progress'});
+    }
+
+    // Register a new player.
+    if(!p){
+      if(r.players.size>=r.max){
+        return cb?.({error:'room_full'});
+      }
+
+      const cleanName=String(s.data.name||'')
+        .trim()
+        .replace(/\s+/g,' ')
+        .slice(0,16);
+
+      if(!cleanName){
+        return cb?.({error:'name_required'});
+      }
+
+      const normalized=normalizePlayerName(cleanName);
+
+      // Names must be unique among existing ready players.
+      const duplicate=[...r.players.values()].some(existing =>
+        existing.ready &&
+        normalizePlayerName(existing.name)===normalized
+      );
+
+      if(duplicate){
+        return cb?.({error:'duplicate_name'});
+      }
+
+      p={
+        id:uid,
+        name:cleanName,
+        avatar:AVATARS[r.players.size%AVATARS.length],
+        online:true,
+        ready:true,
+        total:0
+      };
+
+      r.players.set(uid,p);
+    }
+
+    attach(r,p);
+    cb?.({ok:true,room:snap(r)});
   });
+
 
   s.on('room:kick',(id:string)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid||id===uid||r.state!=='lobby')return;
     const p=r.players.get(id);

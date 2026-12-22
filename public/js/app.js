@@ -214,7 +214,17 @@ async function createRoom(){
       <p id="toast"></p>
     `);
 
-    connectSocket();
+    connectSocket(()=>{
+      socket.emit('room:join',roomCode,result=>{
+        if(!result?.ok){
+          toast('Could not enter your party: '+roomError(result?.error));
+          return;
+        }
+    
+        roomSnapshot=result.room;
+        renderLobby();
+      });
+    });
 
   }catch(e){
     console.error('Create party failed:',e);
@@ -406,7 +416,9 @@ function roomError(error){
     not_found:'Room not found. Please check the room code.',
     in_progress:'This party has already started.',
     room_full:'This party is full.',
-    unauthorized:'Unable to join this party.'
+    unauthorized:'Unable to join this party.',
+    duplicate_name:'That name is already taken. Please choose another name.',
+    name_required:'Please enter your name.',
   };
 
   return messages[error]||'Unable to enter the party.';
