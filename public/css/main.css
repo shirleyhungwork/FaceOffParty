@@ -40,3 +40,92 @@ table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:8px 6px;borde
     border-radius: 16px;
   }
 @media(max-width:380px){#ui{width:94vw;padding:16px}.mode-grid{gap:6px}.mode{min-height:96px}}
+
+/* Party lobby layout */
+#ui.lobby-screen {
+    width: min(96vw, 1050px);
+    height: calc(100vh - 36px);
+    max-height: calc(100vh - 36px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+  
+.lobby-layout {
+display: grid;
+grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+gap: 22px;
+flex: 1;
+min-height: 0;
+text-align: left;
+}
+
+.lobby-main,
+.lobby-invite {
+min-width: 0;
+min-height: 0;
+}
+
+.lobby-main {
+display: flex;
+flex-direction: column;
+}
+
+.lobby-player-list {
+flex: 1;
+min-height: 0;
+overflow-y: auto;
+}
+
+.lobby-invite {
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+background: #7c3aed0d;
+border: 1px solid #7c3aed30;
+border-radius: 18px;
+padding: 20px;
+}
+
+.lobby-invite .qr {
+width: 190px;
+height: 190px;
+}
+
+.lobby-mobile-share {
+display: none;
+}
+
+/* Mobile layout */
+@media(max-width:700px) {
+#ui.lobby-screen {
+    width: 96vw;
+    height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 20px);
+    padding: 14px;
+}
+
+.lobby-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+}
+
+.lobby-invite {
+    display: none;
+}
+
+.lobby-mobile-share {
+    display: block;
+    width: 100%;
+}
+
+.lobby-player-list {
+    overflow-y: auto;
+    min-height: 80px;
+    max-height: none;
+}
+}
+

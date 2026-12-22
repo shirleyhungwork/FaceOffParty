@@ -130,6 +130,10 @@ function connectSocket(onConnected){
   });
 
   socket.on('room:cancelled',()=>{
+    goHome('The host cancelled this party.');
+  });
+
+  socket.on('room:cancelled',()=>{
     clearSavedRoom();
     roomSnapshot=null;
     roomCode='';
@@ -441,6 +445,10 @@ function cancelRoom(){
     if(!result?.ok){
       toast(roomError(result?.error));
     }
+
+    if(result?.ok){
+      goHome('Party cancelled.');
+    }
   });
 }
 
@@ -479,6 +487,31 @@ async function copyInviteLink(){
       field.select();
       toast('Copy the selected invitation link.');
     }
+  }
+}
+
+
+async function shareRoom(){
+  const link=`${location.origin}/?room=${roomCode}`;
+
+  if(navigator.share){
+    try{
+      await navigator.share({
+        title:'Join my FaceOffParty!',
+        text:`Join my party with room code ${roomCode}.`,
+        url:link
+      });
+      return;
+    }catch(e){
+      if(e.name==='AbortError')return;
+    }
+  }
+
+  try{
+    await navigator.clipboard.writeText(link);
+    toast('Invitation link copied!');
+  }catch(e){
+    toast('Unable to share. Room code: '+roomCode);
   }
 }
 
@@ -714,15 +747,27 @@ function roomError(error){
 }
 
 
+function goHome(message=''){
+  history.replaceState({},'', '/');
+
+  if(socket){
+    socket.disconnect();
+    socket=null;
+  }
+
+  clearSavedRoom();
+  roomCode='';
+  roomSnapshot=null;
+  isHost=false;
+  isVisitor=false;
+  qrData='';
+
+  landing(message);
+}
+
+
 function landing(message=''){
   if(socket){socket.disconnect();socket=null;}
-
-  const roomFromQR=new URLSearchParams(location.search).get('room');
-
-  if(roomFromQR){
-    showJoinSetup(roomFromQR);
-    return;
-  }
 
   show(`
     <div class="big">🎉</div>
@@ -789,7 +834,7 @@ function showJoinSetup(code=''){
         value="${esc(code)}">
 
       <button onclick="joinRoom()">Continue</button>
-      <button class="secondary" onclick="landing()">
+      <button class="secondary" onclick="goHome()">
         Back
       </button>
     </div>
