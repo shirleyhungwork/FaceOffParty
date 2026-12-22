@@ -1014,3 +1014,58 @@ body,
   transform: translateY(4px);
   box-shadow: 0 1px 0 #5265b8;
 }
+
+/* ==========================================
+   CREATE PARTY — UNIFIED BLUE JELLY CHOICES
+========================================== */
+
+#ui .create-setup .choice {
+  background: linear-gradient(145deg, #54b7ff, #3475df) !important;
+  color: #ffffff !important;
+  border: 3px solid #78c8ff !important;
+  border-radius: 28px !important;
+
+  box-shadow:
+    0 6px 0 #2456ac,
+    0 9px 18px rgba(52,117,223,.22),
+    inset 0 3px 7px rgba(255,255,255,.45) !important;
+
+  transition:
+    transform .16s ease,
+    box-shadow .16s ease,
+    filter .16s ease;
+}
+
+/* All text and icons inside the choice cards */
+#ui .create-setup .choice,
+#ui .create-setup .choice * {
+  color: #ffffff !important;
+}
+
+/* Selected choice */
+#ui .create-setup .choice.selected {
+  background: linear-gradient(145deg, #54b7ff, #3475df) !important;
+  border: 3px solid #ffffff !important;
+
+  box-shadow:
+    0 7px 0 #194b9f,
+    0 0 0 4px rgba(52,117,223,.22),
+    0 10px 22px rgba(52,117,223,.3),
+    inset 0 3px 7px rgba(255,255,255,.5) !important;
+
+  transform: translateY(-2px);
+}
+
+/* Hover effect */
+#ui .create-setup .choice:hover {
+  filter: brightness(1.1);
+  transform: translateY(-3px);
+}
+
+/* Press effect */
+#ui .create-setup .choice:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 #2456ac,
+    inset 0 3px 6px rgba(255,255,255,.35) !important;
+}
