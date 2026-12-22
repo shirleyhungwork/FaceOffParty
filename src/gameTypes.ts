@@ -27,6 +27,7 @@ export type StandardRound = {
   phaseStartedAt?: number;
   durationMs?: number;
   targetMs?: number;
+  countdown?: number;
 };
 
 export type Tab7State = {
