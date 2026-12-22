@@ -543,9 +543,6 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
     throw new Error('Fake Artist needs at least 3 players');
   }
 
-  emit(room, 'game:intro', { game: 'fakeartist' });
-  await sleep(2500);
-
   for (let n = 3; n > 0; n--) {
     emit(room, 'game:countdown', {
       game: 'fakeartist',

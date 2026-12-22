@@ -1400,11 +1400,6 @@ function gameResult(data){
   
   if(game==='fakeartist'){fakeArtistResultScreen(data);return;}
 
-  if(game==='tab7'&&!data?.tab7RevealDone){
-    showTab7Reveal(data);
-    return;
-  }
-
   function performance(x){
     if(x.detail) return esc(x.detail);
     if(game==='tapfrenzy'){

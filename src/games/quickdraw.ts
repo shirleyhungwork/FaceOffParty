@@ -10,8 +10,6 @@ export function createQuickDrawGame({ io, sleep, randomInt }: StandardGameDepend
     round.phaseStartedAt = Date.now();
     round.phaseEndsAt = Date.now() + 2500;
     const emit = (event: string, data?: any) => io.to(room.code).emit(event, data);
-    emit('game:intro', { game: 'quickdraw' });
-    await sleep(2500);
 
     for (let n = 3; n > 0; n--) {
       round.phase = 'countdown';

@@ -281,9 +281,7 @@ export function createBalloonBlastGame({
   }
 
   async function play(room: Room): Promise<any[]> {
-    emit(room, 'game:intro', { game: 'balloonblast' });
-    await sleep(2500);
-
+    
     for (let n = 3; n > 0; n--) {
       emit(room, 'game:countdown', {
         game: 'balloonblast',

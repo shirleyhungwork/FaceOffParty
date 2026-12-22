@@ -279,8 +279,6 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
   }
 
   async function play(room: Room): Promise<Tab7Result[]> {
-    io.to(room.code).emit('game:intro', { game: 'tab7' });
-    await sleep(2500);
 
     for (let n = 3; n > 0; n--) {
       io.to(room.code).emit('game:countdown', { game: 'tab7', n });

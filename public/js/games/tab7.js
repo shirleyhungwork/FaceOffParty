@@ -48,33 +48,38 @@ function tab7Sound(kind){
   }
 }
 
+
 function tab7Event(data){
-  if(data?.type==='correct'){
-    tab7Notice=`✓ ${data.name} correctly ${
-      data.action==='clap'?'CLAPPED':'called '+data.number
-    }`;
+  if(data?.type!=='foul')return;
 
-    tab7Sound('correct');
+  tab7LastFoulId=data.playerId;
+
+  const number=data.number;
+  let message;
+
+  if(data.reason==='disconnected'){
+    message=`${data.name} eliminated — disconnected at number ${number}`;
+  }else if(data.reason==='time ran out'){
+    message=`${data.name} eliminated — time ran out at number ${number}`;
+  }else{
+    message=`${data.name} eliminated — incorrect response at number ${number}`;
   }
 
-  if(data?.type==='foul'){
-    tab7LastFoulId=data.playerId;
-    tab7Notice=`FOUL! ${data.name} eliminated — ${data.reason}`;
-
-    tab7Sound('foul');
-  }
+  tab7Notice=message;
+  tab7Sound('foul');
 
   const notice=$('#tab7Notice');
   if(notice)notice.textContent=tab7Notice;
 
   clearTimeout(tab7NoticeTimer);
+
   tab7NoticeTimer=setTimeout(()=>{
     tab7Notice='';
     tab7LastFoulId='';
 
     const el=$('#tab7Notice');
     if(el)el.textContent='';
-  },1600);
+  },2500);
 }
 
 
@@ -213,33 +218,3 @@ function tab7Action(action, event) {
     turnId: s.turnId
   });
 }
-
-
-function showTab7Reveal(data,index=0){
-  const eliminated=(data.results||[])
-    .filter(x=>Number(x.rank)>1)
-    .sort((a,b)=>Number(a.rank)-Number(b.rank));
-
-  if(index>=eliminated.length){
-    gameResult({...data,tab7RevealDone:true});
-    return;
-  }
-
-  const player=eliminated[index];
-  const match=String(player.detail||'').match(/round\s+(\d+)/i);
-  const round=match?match[1]:'?';
-
-  show(`
-    <div class="big">❌</div>
-    <h2>${esc(player.avatar||'')} ${esc(player.name)}</h2>
-    <p class="muted">ELIMINATED IN ROUND</p>
-    <div class="tab7-count">${esc(round)}</div>
-    <p class="muted">THE NUMBER WAS</p>
-    <div class="tab7-count">${player.number??'?'}</div>
-    <p class="muted">Revealing results...</p>
-  `);
-
-  setTimeout(()=>showTab7Reveal(data,index+1),2500);
-}
-
-

@@ -10,8 +10,6 @@ export function createTapFrenzyGame({ io, sleep }: StandardGameDependencies) {
     round.phaseStartedAt = Date.now();
     round.phaseEndsAt = Date.now() + 2500;
     const emit = (event: string, data?: any) => io.to(room.code).emit(event, data);
-    emit('game:intro', { game: 'tapfrenzy' });
-    await sleep(2500);
 
     for (let n = 3; n > 0; n--) {
       round.phase = 'countdown';
