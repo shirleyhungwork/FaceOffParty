@@ -90,4 +90,10 @@ export type Room = {
   sessionRunning?: boolean;
   activeGame?: string;
   readyCheck?: GameReadyCheck;
+  gameSelectionPending?: {
+    round: number;
+    total: number;
+    games: string[];
+    resolve: (game: string) => void;
+  };
 };

@@ -341,12 +341,43 @@ function waitForGameReady(r:Room,game:string):Promise<void>{
 }
 
 
+function waitForHostGameSelection(
+  r: Room,
+  round: number,
+  total: number,
+  games: string[]
+): Promise<string> {
+  return new Promise(resolve => {
+    r.gameSelectionPending = {
+      round,
+      total,
+      games,
+      resolve
+    };
+
+    io.to(r.code).emit('session:choose-game', {
+      round,
+      total,
+      games
+    });
+  });
+}
+
+
 function transferHost(r:Room){
   const nextHost=[...r.players.values()].find(p=>p.online);
 
   if(nextHost){
     r.hostId=nextHost.id;
     console.log(`Room ${r.code}: host transferred to ${nextHost.name}`);
+
+    if(r.gameSelectionPending){
+      io.to(r.code).emit('session:choose-game',{
+        round:r.gameSelectionPending.round,
+        total:r.gameSelectionPending.total,
+        games:r.gameSelectionPending.games
+      });
+    }
   }
 }
 
@@ -499,6 +530,15 @@ io.on('connection',s=>{
     r.active=Date.now();
 
     s.join(r.code);
+
+    if(r.gameSelectionPending && r.hostId===p.id){
+      s.emit('session:choose-game',{
+        round:r.gameSelectionPending.round,
+        total:r.gameSelectionPending.total,
+        games:r.gameSelectionPending.games
+      });
+    }
+
     push(r);
 	};
 
@@ -743,41 +783,71 @@ io.on('connection',s=>{
 
 
 	s.on('room:leave',(cb?:Function)=>{
-  const r=rooms.get(s.data.code);
-  if(!r)return cb?.({ok:true});
+    const r=rooms.get(s.data.code);
+    if(!r)return cb?.({ok:true});
 
-  // Explicitly leaving is only allowed from the lobby.
-  if(r.state!=='lobby'){
-    return cb?.({error:'in_progress'});
-  }
+    // Explicitly leaving is only allowed from the lobby.
+    if(r.state!=='lobby'){
+      return cb?.({error:'in_progress'});
+    }
 
-  const p=r.players.get(uid);
+    const p=r.players.get(uid);
 
-  if(p){
-	  if(p.reconnectTimer){
-	  clearTimeout(p.reconnectTimer);
-	  p.reconnectTimer=undefined;
-	}
-    r.players.delete(uid);
-  }
+    if(p){
+      if(p.reconnectTimer){
+      clearTimeout(p.reconnectTimer);
+      p.reconnectTimer=undefined;
+    }
+      r.players.delete(uid);
+    }
 
-  s.leave(r.code);
-  s.data.code=undefined;
+    s.leave(r.code);
+    s.data.code=undefined;
 
-  // If the departing player was host, transfer control.
-  if(r.hostId===uid){
-    transferHost(r);
-  }
+    // If the departing player was host, transfer control.
+    if(r.hostId===uid){
+      transferHost(r);
+    }
 
-  push(r);
+    push(r);
 
-  // Preserve the existing 30-second expiry policy.
-  if(![...r.players.values()].some(x=>x.online)){
-    scheduleRoomExpiry(r);
-  }
+    // Preserve the existing 30-second expiry policy.
+    if(![...r.players.values()].some(x=>x.online)){
+      scheduleRoomExpiry(r);
+    }
 
-  cb?.({ok:true});
-});
+    cb?.({ok:true});
+  });
+
+  s.on('session:choose-game',(game:string,cb?:Function)=>{
+    const r=rooms.get(s.data.code);
+
+    if(!r)return cb?.({error:'not_found'});
+    if(r.hostId!==uid)return cb?.({error:'not_host'});
+
+    const pending=r.gameSelectionPending;
+
+    if(!pending){
+      return cb?.({error:'no_selection_pending'});
+    }
+
+    if(!pending.games.includes(game)){
+      return cb?.({error:'invalid_game'});
+    }
+
+    r.gameSelectionPending=undefined;
+
+    io.to(r.code).emit('session:game-selected',{
+      game,
+      round:pending.round,
+      total:pending.total
+    });
+
+    pending.resolve(game);
+
+    cb?.({ok:true});
+  });
+
   s.on('room:start',(cb?:Function)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid)return cb?.({error:'not_host'});
     if(r.state!=='lobby' || r.sessionRunning)return cb?.({error:'in_progress'});
     const readyOnlineCount = [...r.players.values()].filter(p => p.online && p.ready &&!p.reconnecting).length;
@@ -831,8 +901,6 @@ s.on('disconnect',()=>{
 });
 
 
-
-
 async function session(r: Room) {
   // Prevent two sessions from starting in the same room.
   if (r.sessionRunning || r.state !== 'lobby') {
@@ -852,27 +920,56 @@ async function session(r: Room) {
     const onlineCount = () =>
       [...r.players.values()].filter(p => p.online).length;
 
-    // Only include games that meet their minimum player requirement.
-    const selectedGames = GAMES.filter(
-      g => onlineCount() >= GAME_MIN_PLAYERS[g]
+    // Total number of games configured by the host.
+    const gameCount = Math.max(
+      1,
+      Math.min(20, Math.floor(r.gameCount || 6))
     );
 
-    // Randomize game order without repeating games.
-    for (let i = selectedGames.length - 1; i > 0; i--) {
-      const j = randomInt(i + 1);
-      [selectedGames[i], selectedGames[j]] =
-        [selectedGames[j], selectedGames[i]];
-    }
+    let completedGames = 0;
 
-    for (const g of selectedGames) {
+    // Games can repeat. The session ends after the configured
+    // number of successfully completed games.
+    while (completedGames < gameCount) {
+
+      // Recalculate eligible games before every selection.
+      const eligibleGames = GAMES.filter(
+        g => onlineCount() >= GAME_MIN_PLAYERS[g]
+      );
+
+      if (eligibleGames.length === 0) {
+        console.log(`Room ${r.code}: no eligible games available.`);
+        break;
+      }
+
+      let g: typeof GAMES[number];
+
+      if (r.gameSelectionMode === 'manual') {
+        // Wait for the current host to choose the next game.
+        const selectedGame = await waitForHostGameSelection(
+          r,
+          completedGames + 1,
+          gameCount,
+          eligibleGames
+        );
+
+        g = selectedGame as typeof GAMES[number];
+      } else {
+        // Random mode allows previously played games to repeat.
+        g = eligibleGames[randomInt(eligibleGames.length)];
+      }
+
       r.activeGame = g;
       push(r);
-      // Recheck player count before starting each game.
+
+      // Recheck player count before starting.
       if (onlineCount() < GAME_MIN_PLAYERS[g]) {
+        r.activeGame = undefined;
+        push(r);
         continue;
       }
 
-      // Show the demo and wait for the Ready Check before starting.
+      // Show the demo and wait for the Ready Check.
       io.to(r.code).emit('game:intro', { game: g });
       await waitForGameReady(r, g);
 
@@ -898,6 +995,7 @@ async function session(r: Room) {
         r.activeGame = undefined;
         push(r);
 
+        completedGames++;
         continue;
       }
 
@@ -923,6 +1021,7 @@ async function session(r: Room) {
         r.activeGame = undefined;
         push(r);
 
+        completedGames++;
         continue;
       }
 
@@ -948,6 +1047,7 @@ async function session(r: Room) {
         r.activeGame = undefined;
         push(r);
 
+        completedGames++;
         continue;
       }
 
@@ -1002,6 +1102,7 @@ async function session(r: Room) {
       r.activeGame = undefined;
       push(r);
 
+      completedGames++;
     }
 
     // SESSION CHAMPION
@@ -1044,9 +1145,9 @@ async function session(r: Room) {
   } finally {
     // Always restore the room, even if a game throws an error.
     r.state = 'lobby';
-
     r.sessionRunning = false;
     r.activeGame = undefined;
+    r.gameSelectionPending = undefined;
 
     push(r);
   }
