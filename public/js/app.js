@@ -88,6 +88,83 @@ async function guest(name){
 }
 
 
+
+function connectSocket(onConnected){
+  if(typeof window.io!=='function'){
+    throw new Error('The multiplayer connection library did not load. Please refresh the page.');
+  }
+
+  socket=io({
+    auth:{token},
+    transports:['websocket','polling'],
+    reconnection:true,
+    timeout:10000
+  });
+
+  socket.on('connect',()=>{
+    toast('Connected');
+    if(onConnected)onConnected();
+  });
+
+  socket.on('connect_error',err=>{
+    toast('Connection error: '+(err.message||'Unable to connect'));
+  });
+
+  socket.on('disconnect',reason=>{
+    if(roomSnapshot)toast('Disconnected. Reconnecting…');
+  });
+
+  socket.on('room:update',room=>{
+    roomSnapshot=room;
+    roomCode=room.code;
+    isHost=room.hostId===uid;
+    saveRoomCode(room.code);
+    if(!showingFinal)renderLobby();
+  });
+
+  socket.on('room:kicked',()=>{
+    clearSavedRoom();
+    roomSnapshot=null;
+    roomCode='';
+    landing('The host removed you from this room.');
+  });
+
+  socket.on('game:intro',data=>gameIntro(data));
+  socket.on('game:countdown',data=>gameCountdown(data));
+  socket.on('qd:wait',()=>quickDrawWait());
+  socket.on('qd:go',()=>quickDrawGo());
+  socket.on('tf:start',data=>tapFrenzyStart(data));
+  socket.on('pf:start',data=>perfectFiveStart(data));
+  socket.on('tab7:update',data=>tab7Update(data));
+  socket.on('tab7:event',data=>tab7Event(data));
+  socket.on('fakeartist:start',data=>fakeArtistStart(data));
+  socket.on('fakeartist:role',data=>fakeArtistRole(data));
+  socket.on('fakeartist:topic',data=>fakeArtistTopic(data));
+  socket.on('fakeartist:topic-wait',data=>fakeArtistTopicWait(data));
+  socket.on('fakeartist:update',data=>fakeArtistUpdate(data));
+  socket.on('fakeartist:turn',data=>fakeArtistTurn(data));
+  socket.on('fakeartist:stroke-start',data=>fakeArtistStrokeStart(data));
+  socket.on('fakeartist:stroke-points',data=>fakeArtistStrokePoints(data));
+  socket.on('fakeartist:turn-ended',data=>fakeArtistTurnEnded(data));
+  socket.on('fakeartist:round',data=>fakeArtistRound(data));
+  socket.on('fakeartist:voting',data=>fakeArtistVoting(data));
+  socket.on('fakeartist:tie-break',data=>fakeArtistTieBreak(data));
+  socket.on('fakeartist:guess',data=>fakeArtistGuess(data));
+  socket.on('fakeartist:judge',data=>fakeArtistJudge(data));
+  socket.on('fakeartist:reveal',data=>fakeArtistReveal(data));
+  socket.on('fakeartist:error',data=>fakeArtistError(data));
+
+  socket.on('balloonblast:start',balloonBlastStart);
+  socket.on('balloonblast:update',balloonBlastUpdate);
+  socket.on('balloonblast:guess-result',balloonBlastGuessResult);
+  socket.on('balloonblast:pop',balloonBlastPop);
+  socket.on('balloonblast:error',balloonBlastError);
+
+  socket.on('game:result',data=>gameResult(data));
+  socket.on('session:end',data=>sessionEnd(data));
+}
+
+
 async function createRoom(){
   const btn=$('#createBtn');
   const name=$('#createName')?.value.trim()||'';
