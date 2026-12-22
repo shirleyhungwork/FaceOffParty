@@ -46,6 +46,7 @@ function clearSavedRoom(){
 
 let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false,visitorNameDraft='',visitorNameError='';
 let tab7State=null,tab7ClockTimer=null,tab7ClockOffset=0,tab7Notice='',tab7LastFoulId='',tab7SubmittedTurnId=null,tab7NoticeTimer=null,tab7AudioContext=null;
+let tab7DemoNumber=6,tab7DemoTurn='alex';
 
 function show(html){
   ui.classList.remove('lobby-screen');
@@ -204,20 +205,18 @@ function connectSocket(onConnected){
     gameReadyPlayers=data.players||[];
     renderGameReadyStatus();
   });
-
+  
   socket.on('game:ready-start',data=>{
     if(data.game!==currentGame)return;
 
     gameLocked=true;
 
-    const container=$('#gameReadyStatus');
-    const button=$('#gameReadyBtn');
-
-    if(container){
-      container.innerHTML='<p>Everyone is ready! Starting game...</p>';
-    }
-
-    if(button)button.remove();
+    // Remove the instruction/demo screen immediately.
+    show(`
+      <div class="big">${GAME_ICONS[currentGame]||'🎮'}</div>
+      <h2>Everyone is ready!</h2>
+      <p>Starting game...</p>
+    `);
   });
 
   socket.on('game:countdown',data=>gameCountdown(data));
@@ -1050,6 +1049,70 @@ function showJoinSetup(code=''){
 }
 
 
+function tab7DemoNeedsClap(n){
+  return n%7===0||String(n).includes('7');
+}
+
+
+function renderTab7Demo(){
+  const container=$('#tab7DemoPlay');
+  if(!container)return;
+
+  const needsClap=tab7DemoNeedsClap(tab7DemoNumber);
+  const alexTurn=tab7DemoTurn==='alex';
+
+  container.innerHTML=`
+    <div class="demo-tab7-number">
+      ${tab7DemoNumber}
+    </div>
+
+    <h3>
+      ${alexTurn?"Alex's turn":'🎯 YOUR TURN!'}
+    </h3>
+
+    ${alexTurn?`
+      <p>Watch Alex take a turn.</p>
+      <button onclick="tab7DemoAction('call')">
+        Alex calls ${tab7DemoNumber}
+      </button>
+    `:`
+      <p>${needsClap
+        ?'This number needs a CLAP!'
+        :'Say the number out loud!'}</p>
+
+      <div class="tab7-actions">
+        <button
+          ${needsClap?'disabled':''}
+          onclick="tab7DemoAction('call')">
+          CALL NUMBER
+        </button>
+
+        <button class="clap"
+          ${!needsClap?'disabled':''}
+          onclick="tab7DemoAction('clap')">
+          👏 CLAP
+        </button>
+      </div>
+    `}
+  `;
+}
+
+
+function tab7DemoAction(action){
+  if(tab7DemoTurn==='alex'){
+    if(action!=='call'||tab7DemoNeedsClap(tab7DemoNumber))return;
+    tab7DemoTurn='you';
+  }else{
+    const needsClap=tab7DemoNeedsClap(tab7DemoNumber);
+    if((action==='clap')!==needsClap)return;
+    tab7DemoTurn='alex';
+  }
+
+  tab7DemoNumber++;
+  renderTab7Demo();
+}
+
+
 function gameIntro(data){
   currentGame=data?.game||'';
   gameLocked=true;
@@ -1084,29 +1147,12 @@ function gameIntro(data){
       </div>`
     },
     
+    
     tab7:{
       instruction:'Take turns counting. When the number contains 7 or is a multiple of 7, clap instead of saying the number!',
-      visual:`
-        <div class="demo-tab7-turn">
-          <div class="demo-tab7-sample">
-            <div class="muted">ROUND 1</div>
-            <div class="demo-tab7-number">7</div>
-          </div>
-
-          <div class="demo-tab7-example">
-            <p>Alex's turn</p>
-            <button disabled>CALL NUMBER</button>
-            <button class="clap" disabled>👏 CLAP</button>
-          </div>
-
-          <div class="demo-tab7-example your-turn">
-            <h2>🎯 YOUR TURN!</h2>
-            <button>CALL NUMBER</button>
-            <button class="clap">👏 CLAP</button>
-          </div>
-        </div>
-      `
+      visual:'<div id="tab7DemoPlay"></div>'
     },
+
     fakeartist:{
       instruction:'Everyone draws the secret word, except the Fake Artist, who must blend in without knowing the word. Then vote to find the Fake Artist!',
       visual:`<div class="demo-fake">
@@ -1270,6 +1316,12 @@ function gameIntro(data){
       </button>
     </div>
   `);
+
+  if(currentGame==='tab7'){
+    tab7DemoNumber=6;
+    tab7DemoTurn='alex';
+    renderTab7Demo();
+  }
 }
 
 

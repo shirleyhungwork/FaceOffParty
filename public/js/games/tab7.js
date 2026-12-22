@@ -100,21 +100,6 @@ function renderTab7(){
       Count in order. Multiples of 7 or numbers containing 7 require CLAP!
     </p>
 
-    <div class="panel" style="margin:20px auto;text-align:center">
-      <div class="muted">ROUND ${Number(s.round)||1}</div>
-
-      <div class="tab7-count"
-        style="opacity:${masked?0:numberOpacity};
-        transition:opacity .4s ease">
-        ${masked?'?':count}
-      </div>
-
-      <div class="muted">CURRENT NUMBER</div>
-      ${masked
-        ?'<p class="muted">Keep counting! The number is hidden.</p>'
-        :''}
-    </div>
-
     <div class="tab7-turn-status"
       style="text-align:center;padding:20px 10px">
       <h1 style="font-size:clamp(28px,7vw,42px)">
@@ -154,6 +139,24 @@ function renderTab7(){
       </button>
     </div>
 
+    <div style="text-align:center;margin:12px 0 20px">
+      <strong>ROUND ${Number(s.round)||1}</strong>
+    </div>
+
+    <div class="panel" style="text-align:center">
+      <div class="tab7-count"
+        style="opacity:${masked?0:numberOpacity};
+        transition:opacity .4s ease">
+        ${masked?'?':count}
+      </div>
+
+      <div class="muted">CURRENT NUMBER</div>
+
+      ${masked
+        ?'<p class="muted">Keep counting! The number is hidden.</p>'
+        :''}
+    </div>
+
     <div class="tab7-notice" id="tab7Notice">
       ${esc(tab7Notice)}
     </div>
@@ -182,7 +185,6 @@ function renderTab7(){
     el.textContent=(left/1000).toFixed(1)+'s';
   },100);
 }
-
 
 
 function tab7Action(action, event) {
