@@ -227,7 +227,7 @@ function renderLobby(){
             </span>
             <small>
               <span class="status ${p.online?'online':''}"></span>
-              ${p.online?'Connected':'Waiting'}
+              ${p.reconnecting?'Reconnecting…':p.online?'Connected':'Waiting'}
             </small>
           </div>
         `).join('')}

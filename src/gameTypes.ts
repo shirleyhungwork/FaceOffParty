@@ -6,6 +6,8 @@ export type Player = {
   avatar: string;
   sock?: string;
   online: boolean;
+  reconnecting?: boolean;
+  reconnectTimer?: ReturnType<typeof setTimeout>;
   total: number;
 };
 
@@ -66,4 +68,5 @@ export type Room = {
   balloonBlast?: BalloonBlastState;
   active: number;
   expiryTimer?: ReturnType<typeof setTimeout>;
+  sessionRunning?: boolean;
 };
