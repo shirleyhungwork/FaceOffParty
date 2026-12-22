@@ -64,6 +64,27 @@ async function api(url,options={}){
 }
 
 
+async function restoreIdentity(){
+  if(!token) throw new Error('No saved identity.');
+
+  const restored=await api('/api/auth/restore',{
+    method:'POST',
+    body:JSON.stringify({
+      token,
+      name:playerName
+    })
+  });
+
+  token=restored.token;
+  uid=restored.uid;
+  playerName=restored.name;
+
+  saveIdentity();
+
+  return restored;
+}
+
+
 async function guest(name){
   if(!name)throw new Error('Please enter your player name.');
 
@@ -524,8 +545,9 @@ async function joinAsPlayer(){
         // A reconnect during gameplay must not replace the game screen.
         if(result.room.state==='lobby'){
           renderLobby();
+        }else{
+          requestGameResume();
         }
-        // If playing, leave the existing game UI untouched.
       });
     });
 
@@ -698,6 +720,174 @@ function renderLobby(){
   ui.classList.add('lobby-screen');
 }
 
+function restoreGameSnapshot(game,snapshot){
+  if(!snapshot)return false;
+
+  currentGame=game;
+  showingFinal=false;
+  gameLocked=false;
+
+  clearInterval(gameTimer);
+  clearInterval(holdInterval);
+  clearInterval(tab7ClockTimer);
+
+  switch(game){
+
+    case 'quickdraw':
+      if(snapshot.phase==='intro'){
+        gameIntro({game});
+      }else if(snapshot.phase==='countdown'){
+        gameCountdown({
+          game,
+          n:snapshot.countdown
+        });
+      }else if(snapshot.phase==='wait'){
+        quickDrawWait();
+      }else if(snapshot.phase==='go'){
+        quickDrawWait();
+        quickDrawGo();
+      }else{
+        return false;
+      }
+      return true;
+
+    case 'tapfrenzy':
+      if(snapshot.phase==='playing'){
+        tapFrenzyStart({
+          ms:snapshot.remainingMs
+        });
+      }else if(snapshot.phase==='countdown'){
+        gameCountdown({
+          game,
+          n:snapshot.countdown
+        });
+      }else if(snapshot.phase==='intro'){
+        gameIntro({game});
+      }else{
+        return false;
+      }
+      return true;
+
+    case 'perfectfive':
+      if(snapshot.phase==='playing'){
+        perfectFiveStart({
+          ms:snapshot.remainingMs,
+          target:snapshot.targetMs
+        });
+      }else if(snapshot.phase==='countdown'){
+        gameCountdown({
+          game,
+          n:snapshot.countdown
+        });
+      }else if(snapshot.phase==='intro'){
+        gameIntro({game});
+      }else{
+        return false;
+      }
+      return true;
+
+    case 'tab7':
+      tab7Update(snapshot);
+      return true;
+
+    case 'balloonblast':
+      balloonBlastStart(snapshot);
+      return true;
+
+    case 'fakeartist':
+      fakeArtistStart({
+        players:snapshot.players||[],
+        round:snapshot.round||1,
+        totalRounds:3
+      });
+
+      fakeArtistRole({
+        role:snapshot.role,
+        word:snapshot.word,
+        providerId:snapshot.providerId
+      });
+
+      fakeArtistUpdate(snapshot);
+
+      if(snapshot.phase==='drawing'){
+        fakeArtistTurn({
+          activePlayerId:snapshot.activePlayerId,
+          turnId:snapshot.turnId,
+          turnEndsAt:snapshot.turnEndsAt,
+          round:snapshot.round,
+          tieBreak:snapshot.tieBreak
+        });
+      }else if(snapshot.phase==='voting'){
+        fakeArtistVoting({
+          players:snapshot.players,
+          eligible:snapshot.eligible,
+          tieBreak:snapshot.tieBreak
+        });
+
+        if(snapshot.hasVoted){
+          const controls=$('#faControls');
+          if(controls){
+            controls.innerHTML='<p>Your vote has already been submitted. Waiting for everyone...</p>';
+          }
+        }
+      }else if(snapshot.phase==='guessing'){
+        fakeArtistGuess({
+          fakeId:snapshot.role==='fake'?uid:null,
+          providerId:snapshot.providerId
+        });
+      }else{
+        // Some Fake Artist phases need additional server state.
+        return false;
+      }
+
+      return true;
+
+    default:
+      return false;
+  }
+}
+
+
+function requestGameResume(){
+  if(!socket?.connected)return;
+
+  socket.emit('game:resume',result=>{
+
+    if(!result?.ok){
+      show(`
+        <div class="big">⚠️</div>
+        <h2>Unable to restore game</h2>
+        <p>${esc(roomError(result?.error))}</p>
+        <button onclick="requestGameResume()">Try Again</button>
+      `);
+      return;
+    }
+
+    if(result.state==='lobby'){
+      showingFinal=false;
+      renderLobby();
+      return;
+    }
+
+    if(
+      result.state==='playing' &&
+      result.ready &&
+      restoreGameSnapshot(result.game,result.snapshot)
+    ){
+      return;
+    }
+
+    // The room may be between two games or displaying results.
+    // Keep the authenticated socket connected and wait for the
+    // next server event. Do not send the player back to the lobby.
+    show(`
+      <div class="big">🔄</div>
+      <h2>Reconnected!</h2>
+      <p>The current round is transitioning. Waiting for the next game update...</p>
+    `);
+  });
+}
+
 
 function roomError(error){
   const messages={
@@ -807,6 +997,18 @@ function showJoinSetup(code=''){
     </div>
 
     <p id="toast" class="error"></p>
+  `);
+}
+
+
+function gameIntro(data){
+  currentGame=data?.game||'';
+  gameLocked=true;
+
+  show(`
+    <div class="big">${GAME_ICONS[currentGame]||'🎮'}</div>
+    <h1>${esc(GAMES[currentGame]||'Get ready')}</h1>
+    <p>Get ready to play!</p>
   `);
 }
 
@@ -947,11 +1149,7 @@ landing();
         if(result.room.state==='lobby'){
           renderLobby();
         }else{
-          show(`
-            <div class="big">🔄</div>
-            <h2>Reconnected!</h2>
-            <p>Restoring your ongoing game...</p>
-          `);
+          requestGameResume();
         }
       });
     });

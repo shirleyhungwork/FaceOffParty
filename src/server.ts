@@ -428,8 +428,20 @@ io.on('connection',s=>{
       snapshot =
         (fakeArtistGame as any).getResumeSnapshot?.(r, uid) ?? null;
     } else if (game === 'balloonblast') {
-      snapshot =
-        (balloonBlastGame as any).getResumeSnapshot?.(r) ?? null;
+        snapshot =
+          balloonBlastGame.getResumeSnapshot(r) ?? null;
+    } else if (
+      game === 'quickdraw' ||
+      game === 'tapfrenzy' ||
+      game === 'perfectfive'
+    ) {
+      if (game === 'quickdraw') {
+        snapshot = quickDrawGame.getResumeSnapshot?.(r) ?? null;
+      } else if (game === 'tapfrenzy') {
+        snapshot = tapFrenzyGame.getResumeSnapshot?.(r) ?? null;
+      } else if (game === 'perfectfive') {
+        snapshot = perfectFiveGame.getResumeSnapshot?.(r) ?? null;
+      }
     }
   
     cb?.({
