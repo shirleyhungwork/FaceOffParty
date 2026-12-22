@@ -124,22 +124,72 @@ app.post('/api/auth/restore',h(async(req:any,res:any)=>{
   });
 }));
 
+
 app.post('/api/rooms',auth,h(async(req:any,res:any)=>{
-  const mode=req.body?.mode==='online'?'online':'in-person', max=2147483647;
-  let code:string;do{code=Array.from({length:5},()=>ALPHA[randomInt(ALPHA.length)]).join('');}while(rooms.has(code));
+  const mode=req.body?.mode==='online'?'online':'in-person';
+  const max=2147483647;
+
+  const requestedCount=Number(req.body?.gameCount ?? 6);
+  const gameCount=Number.isFinite(requestedCount)
+    ? Math.min(20,Math.max(1,Math.floor(requestedCount)))
+    : 6;
+
+  const gameSelectionMode=
+    req.body?.gameSelectionMode==='manual'
+      ? 'manual'
+      : 'random';
+
+  let code:string;
+  do {
+    code=Array.from(
+      {length:5},
+      ()=>ALPHA[randomInt(ALPHA.length)]
+    ).join('');
+  } while(rooms.has(code));
+
   const {uid,name}=req.user;
-  const room:Room={code,hostId:uid,mode,max,state:'lobby',players:new Map(),active:Date.now()};
+
+  const room:Room={
+    code,
+    hostId:uid,
+    mode,
+    max,
+    gameCount,
+    gameSelectionMode,
+    state:'lobby',
+    players:new Map(),
+    active:Date.now()
+  };
+
   room.players.set(uid,{
-	  id:uid,
-	  name,
-	  avatar:AVATARS[0],
-	  online:false,
-	  ready:true,
-	  total:0
-	});
-  await pool.query('INSERT INTO rooms(code,host_id,mode,max_players) VALUES($1,$2,$3,$4)',[code,uid,mode,max]);
+    id:uid,
+    name,
+    avatar:AVATARS[0],
+    online:false,
+    ready:true,
+    total:0
+  });
+
+  await pool.query(
+    'INSERT INTO rooms(code,host_id,mode,max_players) VALUES($1,$2,$3,$4)',
+    [code,uid,mode,max]
+  );
+
   rooms.set(code,room);
-  const url=`${PUBLIC_URL}/?room=${code}`;res.json({code,mode,maxPlayers:max,url,qr:await QRCode.toDataURL(url)});}));
+
+  const url=`${PUBLIC_URL}/?room=${code}`;
+
+  res.json({
+    code,
+    mode,
+    maxPlayers:max,
+    gameCount,
+    gameSelectionMode,
+    url,
+    qr:await QRCode.toDataURL(url)
+  });
+}));
+
 app.get('/api/rooms/:code',(req,res)=>{const r=rooms.get(req.params.code.toUpperCase());
   if(!r)return res.status(404).json({error:'not_found'});res.json({code:r.code,mode:r.mode,players:r.players.size,maxPlayers:r.max,state:r.state});});
 app.get('/api/rooms/:code/history',h(async(req:any,res:any)=>{

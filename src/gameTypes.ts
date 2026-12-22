@@ -78,6 +78,8 @@ export type Room = {
   hostId: string;
   mode: string;
   max: number;
+  gameCount: number;
+  gameSelectionMode: 'random' | 'manual';
   state: 'lobby' | 'playing';
   players: Map<string, Player>;
   round?: StandardRound;

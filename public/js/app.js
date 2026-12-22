@@ -263,14 +263,36 @@ async function createRoom(){
     return;
   }
 
+  const requestedCount=Number($('#gameCount')?.value||6);
+
+  if(
+    !Number.isInteger(requestedCount)||
+    requestedCount<1||
+    requestedCount>20
+  ){
+    toast('Choose between 1 and 20 games.');
+    return;
+  }
+
+  const selectionChoice=
+    $('input[name="gameSelectionMode"]:checked');
+
+  const gameSelectionMode=
+    selectionChoice?.value==='manual'
+      ? 'manual'
+      : 'random';
+
+  const shareChoice = document.querySelector(
+    'input[name="shareScreen"]:checked'
+  );
+  const shareScreen = shareChoice
+    ? shareChoice.value === 'yes'
+    : false;
+
   if(btn)btn.disabled=true;
 
   try{
     await guest(name);
-
-    // Remember the host's shared-screen intention.
-    const shareChoice=$('input[name="shareScreen"]:checked');
-    const shareScreen=shareChoice?.value==='yes';
 
     const created=await api('/api/rooms',{
       method:'POST',
@@ -278,7 +300,9 @@ async function createRoom(){
       body:JSON.stringify({
         mode:'online',
         maxPlayers:12,
-        shareScreen
+        shareScreen,
+        gameCount:requestedCount,
+        gameSelectionMode
       })
     });
 
@@ -311,7 +335,7 @@ async function createRoom(){
           toast('Could not enter your party: '+roomError(result?.error));
           return;
         }
-    
+
         roomSnapshot=result.room;
         isHost=true;
         renderLobby();
@@ -320,8 +344,13 @@ async function createRoom(){
 
   }catch(e){
     console.error('Create party failed:',e);
+
     if(btn)btn.disabled=false;
-    toast('Could not create party: '+(e.message||'Unknown error'));
+
+    toast(
+      'Could not create party: '+
+      (e.message||'Unknown error')
+    );
   }
 }
 
@@ -1006,13 +1035,55 @@ function showCreateSetup(){
     <div class="panel">
       <label>Your name</label>
       <input id="createName" maxlength="16"
-        autocomplete="nickname" placeholder="Enter your name">
+        autocomplete="nickname"
+        placeholder="Enter your name">
+
+      <hr>
+
+      <h3>Number of games</h3>
+      <p>How many games do you want to play?</p>
+
+      <input
+        id="gameCount"
+        type="number"
+        min="1"
+        max="20"
+        value="6"
+        inputmode="numeric"
+      >
+
+      <hr>
+
+      <h3>Game selection</h3>
+
+      <label>
+        <input
+          type="radio"
+          name="gameSelectionMode"
+          value="random"
+          checked
+        >
+        Randomly pick games
+      </label>
+
+      <label>
+        <input
+          type="radio"
+          name="gameSelectionMode"
+          value="manual"
+        >
+        Let me choose each game
+      </label>
+
+      <hr>
 
       <p>Displaying on a shared screen?</p>
+
       <label>
         <input type="radio" name="shareScreen" value="no" checked>
         No
       </label>
+
       <label>
         <input type="radio" name="shareScreen" value="yes">
         Yes
@@ -1021,6 +1092,7 @@ function showCreateSetup(){
       <button id="createBtn" onclick="createRoom()">
         Create Party
       </button>
+
       <button class="secondary" onclick="landing()">
         Back
       </button>
