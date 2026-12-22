@@ -6,19 +6,44 @@ export function createQuickDrawGame({ io, sleep, randomInt }: StandardGameDepend
   async function play(room: Room): Promise<StandardRound> {
     const round = createRound('quickdraw');
     room.round = round;
+    round.phase = 'intro';
+    round.phaseStartedAt = Date.now();
+    round.phaseEndsAt = Date.now() + 2500;
     const emit = (event: string, data?: any) => io.to(room.code).emit(event, data);
     emit('game:intro', { game: 'quickdraw' });
     await sleep(2500);
+
     for (let n = 3; n > 0; n--) {
+      round.phase = 'countdown';
+      round.phaseStartedAt = Date.now();
+      round.phaseEndsAt = Date.now() + 1000;
+      round.countdown = n;
+
       emit('game:countdown', { game: 'quickdraw', n });
       await sleep(1000);
     }
+
+    const waitMs = 2000 + randomInt(4000);
+
+    round.phase = 'wait';
+    round.phaseStartedAt = Date.now();
+    round.phaseEndsAt = Date.now() + waitMs;
+    delete round.countdown;
+
     emit('qd:wait');
-    await sleep(2000 + randomInt(4000));
+    await sleep(waitMs);
+
     round.t0 = Date.now();
     round.open = true;
+    round.phase = 'go';
+    round.phaseStartedAt = Date.now();
+    round.phaseEndsAt = Date.now() + 3000;
+
     emit('qd:go');
     await sleep(3000);
+
+    round.phase = 'finished';
+    round.phaseEndsAt = Date.now();
     round.open = false;
     room.round = undefined;
     return round;
@@ -36,5 +61,19 @@ export function createQuickDrawGame({ io, sleep, randomInt }: StandardGameDepend
     round.detail.set(uid, `${(elapsed / 1000).toFixed(2)}s reaction time`);
   }
 
-  return { play, handleInput };
+  function getResumeSnapshot(room: Room) {
+    const round = room.round;
+  
+    if (!round || round.game !== 'quickdraw') return null;
+  
+    return {
+      game: 'quickdraw',
+      phase: round.phase || 'intro',
+      countdown: round.countdown ?? null,
+      remainingMs: Math.max(0, (round.phaseEndsAt || Date.now()) - Date.now()),
+      open: round.open,
+    };
+  }
+  
+  return { play, handleInput, getResumeSnapshot };
 }

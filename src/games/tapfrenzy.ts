@@ -6,16 +6,36 @@ export function createTapFrenzyGame({ io, sleep }: StandardGameDependencies) {
   async function play(room: Room): Promise<StandardRound> {
     const round = createRound('tapfrenzy');
     room.round = round;
+    round.phase = 'intro';
+    round.phaseStartedAt = Date.now();
+    round.phaseEndsAt = Date.now() + 2500;
     const emit = (event: string, data?: any) => io.to(room.code).emit(event, data);
     emit('game:intro', { game: 'tapfrenzy' });
     await sleep(2500);
+
     for (let n = 3; n > 0; n--) {
+      round.phase = 'countdown';
+      round.phaseStartedAt = Date.now();
+      round.phaseEndsAt = Date.now() + 1000;
+      round.countdown = n;
+
       emit('game:countdown', { game: 'tapfrenzy', n });
       await sleep(1000);
     }
+
     round.open = true;
+    round.phase = 'playing';
+    round.phaseStartedAt = Date.now();
+    round.durationMs = 10000;
+    round.phaseEndsAt = Date.now() + 10000;
+    delete round.countdown;
+
     emit('tf:start', { ms: 10000 });
     await sleep(10000);
+
+    round.open = false;
+    round.phase = 'finished';
+    round.phaseEndsAt = Date.now();
     round.open = false;
     room.round = undefined;
     return round;
@@ -29,5 +49,19 @@ export function createTapFrenzyGame({ io, sleep }: StandardGameDependencies) {
     round.res.set(uid, (round.res.get(uid) || 0) + 10);
   }
 
-  return { play, handleInput };
+  function getResumeSnapshot(room: Room) {
+    const round = room.round;
+  
+    if (!round || round.game !== 'tapfrenzy') return null;
+  
+    return {
+      game: 'tapfrenzy',
+      phase: round.phase || 'intro',
+      countdown: round.countdown ?? null,
+      remainingMs: Math.max(0, (round.phaseEndsAt || Date.now()) - Date.now()),
+      scores: Object.fromEntries(round.res),
+    };
+  }
+  
+  return { play, handleInput, getResumeSnapshot };
 }

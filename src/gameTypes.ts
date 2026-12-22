@@ -22,6 +22,11 @@ export type StandardRound = {
   last: Map<string, number>;
   detail: Map<string, string>;
   missed: Set<string>;
+  phase?: string;
+  phaseEndsAt?: number;
+  phaseStartedAt?: number;
+  durationMs?: number;
+  targetMs?: number;
 };
 
 export type Tab7State = {

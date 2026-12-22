@@ -6,16 +6,37 @@ export function createPerfectFiveGame({ io, sleep }: StandardGameDependencies) {
   async function play(room: Room): Promise<StandardRound> {
     const round = createRound('perfectfive');
     room.round = round;
+    round.phase = 'intro';
+    round.phaseStartedAt = Date.now();
+    round.phaseEndsAt = Date.now() + 2500;
     const emit = (event: string, data?: any) => io.to(room.code).emit(event, data);
     emit('game:intro', { game: 'perfectfive' });
     await sleep(2500);
+
     for (let n = 3; n > 0; n--) {
+      round.phase = 'countdown';
+      round.phaseStartedAt = Date.now();
+      round.phaseEndsAt = Date.now() + 1000;
+      round.countdown = n;
+
       emit('game:countdown', { game: 'perfectfive', n });
       await sleep(1000);
     }
+
     round.open = true;
+    round.phase = 'playing';
+    round.phaseStartedAt = Date.now();
+    round.durationMs = 12000;
+    round.targetMs = 5000;
+    round.phaseEndsAt = Date.now() + 12000;
+    delete round.countdown;
+
     emit('pf:start', { ms: 12000, target: 5000 });
     await sleep(12000);
+
+    round.open = false;
+    round.phase = 'finished';
+    round.phaseEndsAt = Date.now();
     round.open = false;
     room.round = undefined;
     return round;
@@ -38,5 +59,20 @@ export function createPerfectFiveGame({ io, sleep }: StandardGameDependencies) {
     }
   }
 
-  return { play, handleInput };
+  function getResumeSnapshot(room: Room) {
+    const round = room.round;
+  
+    if (!round || round.game !== 'perfectfive') return null;
+  
+    return {
+      game: 'perfectfive',
+      phase: round.phase || 'intro',
+      countdown: round.countdown ?? null,
+      remainingMs: Math.max(0, (round.phaseEndsAt || Date.now()) - Date.now()),
+      targetMs: round.targetMs ?? 5000,
+      scores: Object.fromEntries(round.res),
+    };
+  }
+  
+  return { play, handleInput, getResumeSnapshot };
 }
