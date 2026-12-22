@@ -460,11 +460,20 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
   }
 
   if (input.type === 'fakeartist:stroke-start') {
+    if (s.strokeStarted && !s.strokeEnded) {
+      // The player is resuming an unfinished stroke after reconnecting.
+      emit(room, 'fakeartist:stroke-start', {
+        playerId: uid,
+        turnId: s.turnId
+      });
+      return;
+    }
+    
     if (s.strokeStarted) {
       reject('You have already started your stroke.');
       return;
     }
-
+    
     s.strokeStarted = true;
 
     s.strokes.push({

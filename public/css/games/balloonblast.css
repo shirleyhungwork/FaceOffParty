@@ -95,3 +95,64 @@
   opacity: .5;
   text-decoration: line-through;
 }
+
+
+
+/* Mobile number-entry improvements */
+@media(max-width:700px){
+
+  html{
+    -webkit-text-size-adjust:100%;
+  }
+
+  #ui{
+    overscroll-behavior:contain;
+  }
+
+  .bb-input input{
+    font-size:16px !important;
+    min-height:44px;
+    padding:10px;
+    touch-action:manipulation;
+  }
+
+  .bb-range{
+    margin:8px 0;
+    padding:8px;
+  }
+
+  .bb-range strong{
+    font-size:1.5rem;
+  }
+
+  .bb-balloon-wrap{
+    min-height:100px;
+  }
+
+  .bb-balloon{
+    font-size:72px;
+  }
+
+  .bb-turn{
+    margin:6px 0;
+  }
+
+  .bb-input{
+    margin:8px 0;
+  }
+
+  /* Make more room while the number keyboard is open. */
+  #ui.bb-input-focused .bb-players,
+  #ui.bb-input-focused .bb-balloon-wrap{
+    display:none;
+  }
+
+  #ui.bb-input-focused .bb-range{
+    margin:4px 0;
+    padding:6px;
+  }
+
+  #ui.bb-input-focused .bb-range strong{
+    font-size:1.25rem;
+  }
+}

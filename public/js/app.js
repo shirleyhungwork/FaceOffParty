@@ -878,15 +878,18 @@ function restoreGameSnapshot(game,snapshot){
             controls.innerHTML='<p>Your vote has already been submitted. Waiting for everyone...</p>';
           }
         }
+      
       }else if(snapshot.phase==='guessing'){
         fakeArtistGuess({
           fakeId:snapshot.role==='fake'?uid:null,
           providerId:snapshot.providerId
         });
       }else{
-        // Some Fake Artist phases need additional server state.
         return false;
       }
+
+      // Restore all previous drawings after rebuilding the canvas.
+      fakeArtistRestoreStrokes(snapshot.strokes||[]);
 
       return true;
 

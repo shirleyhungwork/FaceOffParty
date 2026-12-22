@@ -169,4 +169,21 @@ function bbRender() {
       </div>
     </div>
   `);
+
+
+  const uiRoot=document.querySelector('#ui');
+  const guessInput=document.querySelector('#bbGuess');
+
+  uiRoot?.classList.remove('bb-input-focused');
+
+  if(uiRoot&&guessInput){
+    guessInput.addEventListener('focus',()=>{
+      uiRoot.classList.add('bb-input-focused');
+    });
+
+    guessInput.addEventListener('blur',()=>{
+      uiRoot.classList.remove('bb-input-focused');
+    });
+  }
+
 }
