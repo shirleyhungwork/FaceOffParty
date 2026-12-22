@@ -63,6 +63,14 @@ export function createBalloonBlastGame({
     };
   }
 
+  function getResumeSnapshot(room: Room) {
+    const s = states.get(room);
+  
+    if (!s || s.finished) return null;
+  
+    return snapshot(room, s);
+  }
+
   function push(room: Room) {
     const s = states.get(room);
     if (!s) return;
@@ -326,5 +334,6 @@ export function createBalloonBlastGame({
     play,
     handleInput,
     handleDisconnect,
+    getResumeSnapshot,
   };
 }

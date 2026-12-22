@@ -45,6 +45,12 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
     };
   }
 
+  function getResumeSnapshot(room: Room) {
+    if (!room.tab7 || room.tab7.finished) return null;
+  
+    return snapshot(room);
+  }
+
   function push(room: Room) {
     if (room.tab7) io.to(room.code).emit('tab7:update', snapshot(room));
   }
@@ -302,5 +308,10 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
     });
   }
 
-  return { play, handleInput, handleDisconnect };
+  return {
+    play,
+    handleInput,
+    handleDisconnect,
+    getResumeSnapshot
+  };
 }

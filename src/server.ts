@@ -392,6 +392,54 @@ io.on('connection',s=>{
     cb?.({ok:true,room:snap(r)});
   });
 
+  s.on('game:resume', (cb?: Function) => {
+    if (s.data.visitor) {
+      return cb?.({ error: 'unauthorized' });
+    }
+  
+    const r = rooms.get(s.data.code);
+  
+    if (!r) {
+      return cb?.({ error: 'not_found' });
+    }
+  
+    const p = r.players.get(uid);
+  
+    // Only the authenticated player's currently attached socket
+    // can request their private game state.
+    if (!p || p.sock !== s.id) {
+      return cb?.({ error: 'unauthorized' });
+    }
+  
+    if (r.state !== 'playing') {
+      return cb?.({ ok: true, state: 'lobby' });
+    }
+  
+    const game =
+      (r as any).activeGame ||
+      r.round?.game ||
+      (r.tab7 ? 'tab7' : null);
+  
+    let snapshot: any = null;
+  
+    if (game === 'tab7') {
+      snapshot = (tab7Game as any).getResumeSnapshot?.(r) ?? null;
+    } else if (game === 'fakeartist') {
+      snapshot =
+        (fakeArtistGame as any).getResumeSnapshot?.(r, uid) ?? null;
+    } else if (game === 'balloonblast') {
+      snapshot =
+        (balloonBlastGame as any).getResumeSnapshot?.(r) ?? null;
+    }
+  
+    cb?.({
+      ok: true,
+      state: 'playing',
+      game,
+      snapshot,
+      ready: snapshot !== null
+    });
+  });
 
   s.on('room:ready',(ready:boolean,cb?:Function)=>{
     const r=rooms.get(s.data.code);
