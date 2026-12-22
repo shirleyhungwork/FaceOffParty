@@ -7,6 +7,7 @@ let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',
 const IDENTITY_KEY='faceoffparty.identity';
 const ROOM_KEY='faceoffparty.room';
 let isVisitor=false;
+let visitorRegistrationPending=false;
 
 function loadIdentity(){
   try{
@@ -500,8 +501,8 @@ async function joinAsPlayer(){
 
   if(!name)return;
 
-  const btn=$('#visitorReadyBtn');
-  if(btn)btn.disabled=true;
+  visitorRegistrationPending=true;
+  renderLobby();
 
   try{
     await guest(name);
@@ -537,6 +538,7 @@ async function joinAsPlayer(){
           return reconnectVisitor(roomError(result?.error));
         }
 
+        visitorRegistrationPending=false;
         visitorNameError='';
         roomSnapshot=result.room;
         isHost=result.room.hostId===uid;
@@ -553,6 +555,7 @@ async function joinAsPlayer(){
 
 
   }catch(e){
+    visitorRegistrationPending=false;
     visitorNameError=e.message||'Unable to register your name.';
     renderLobby();
   }
@@ -560,6 +563,8 @@ async function joinAsPlayer(){
 
 
 function reconnectVisitor(message){
+  visitorRegistrationPending=false;
+
   if(socket){
     socket.disconnect();
     socket=null;
@@ -613,23 +618,27 @@ function renderLobby(){
 
         ${isVisitor?`
           <div class="panel">
-            <h2>Join the Party</h2>
+            ${visitorRegistrationPending?`
+              <h2>Connecting...</h2>
+            `:`
+              <h2>Join the Party</h2>
 
-            <input id="visitorName"
-              maxlength="16"
-              autocomplete="nickname"
-              placeholder="Enter your name"
-              value="${esc(visitorNameDraft)}"
-              onkeydown="if(event.key==='Enter')startVisitorRegistration()">
+              <input id="visitorName"
+                maxlength="16"
+                autocomplete="nickname"
+                placeholder="Enter your name"
+                value="${esc(visitorNameDraft)}"
+                onkeydown="if(event.key==='Enter')startVisitorRegistration()">
 
-            <button id="visitorReadyBtn"
-              onclick="startVisitorRegistration()">
-              Ready
-            </button>
+              <button id="visitorReadyBtn"
+                onclick="startVisitorRegistration()">
+                Ready
+              </button>
 
-            <p id="nameError" class="error">
-              ${esc(visitorNameError)}
-            </p>
+              <p id="nameError" class="error">
+                ${esc(visitorNameError)}
+              </p>
+            `}
           </div>
         `:`
           <div class="panel">
@@ -719,6 +728,7 @@ function renderLobby(){
 
   ui.classList.add('lobby-screen');
 }
+
 
 function restoreGameSnapshot(game,snapshot){
   if(!snapshot)return false;
