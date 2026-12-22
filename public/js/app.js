@@ -2054,9 +2054,14 @@ function gameResult(data){
 
     <h2>Overall standings</h2>
     <table>
-      ${totals.slice().sort((a,b)=>b.total-a.total).map(x=>`
-        <tr>
-          <td>${esc(x.avatar||'')} ${esc(x.name)}</td>
+      ${totals.slice().sort((a,b)=>b.total-a.total).map((x,index)=>`
+        <tr class="ranking-row">
+          <td>
+            <div class="ranking-player">
+              ${jellyAvatar(x,index+1)}
+              <strong>#${index+1} ${esc(x.name)}</strong>
+            </div>
+          </td>
           <td>${Number(x.total)} pts</td>
         </tr>
       `).join('')}
