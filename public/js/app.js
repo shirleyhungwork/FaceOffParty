@@ -1083,12 +1083,29 @@ function gameIntro(data){
         <div class="demo-finger">👆</div>
       </div>`
     },
+    
     tab7:{
-      instruction:'Count in order. When the number contains 7 or is a multiple of 7, clap instead of saying the number!',
-      visual:`<div class="demo-tab7">
-        <span>5</span><span>6</span><strong>👏</strong>
-        <span>8</span><span>9</span>
-      </div>`
+      instruction:'Take turns counting. When the number contains 7 or is a multiple of 7, clap instead of saying the number!',
+      visual:`
+        <div class="demo-tab7-turn">
+          <div class="demo-tab7-sample">
+            <div class="muted">ROUND 1</div>
+            <div class="demo-tab7-number">7</div>
+          </div>
+
+          <div class="demo-tab7-example">
+            <p>Alex's turn</p>
+            <button disabled>CALL NUMBER</button>
+            <button class="clap" disabled>👏 CLAP</button>
+          </div>
+
+          <div class="demo-tab7-example your-turn">
+            <h2>🎯 YOUR TURN!</h2>
+            <button>CALL NUMBER</button>
+            <button class="clap">👏 CLAP</button>
+          </div>
+        </div>
+      `
     },
     fakeartist:{
       instruction:'Everyone draws the secret word, except the Fake Artist, who must blend in without knowing the word. Then vote to find the Fake Artist!',
