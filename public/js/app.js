@@ -214,6 +214,8 @@ async function createRoom(){
       <p id="toast"></p>
     `);
 
+    isVisitor=false;
+
     connectSocket(()=>{
       socket.emit('room:join',roomCode,result=>{
         if(!result?.ok){
@@ -222,6 +224,7 @@ async function createRoom(){
         }
     
         roomSnapshot=result.room;
+        isHost=true;
         renderLobby();
       });
     });
@@ -285,6 +288,156 @@ async function joinRoom(){
   }catch(e){
     landing(e.message);
   }
+}
+
+
+async function joinAsPlayer(){
+  const name=$('#visitorName')?.value.trim().replace(/\s+/g,' ')||'';
+
+  if(!name){
+    toast('Please enter your name.');
+    return;
+  }
+
+  const btn=$('#visitorReadyBtn');
+  if(btn)btn.disabled=true;
+
+  try{
+    // Create or restore the guest's authenticated identity.
+    await guest(name);
+
+    // Replace the visitor socket with an authenticated socket.
+    if(socket){
+      socket.disconnect();
+      socket=null;
+    }
+
+    isVisitor=false;
+
+    show(`
+      <div class="big">🚪</div>
+      <h1>Joining party...</h1>
+      <div class="code">${esc(roomCode)}</div>
+      <p id="toast">Registering your player...</p>
+    `);
+
+    connectSocket(()=>{
+      socket.emit('room:join',roomCode,result=>{
+        if(!result?.ok){
+          if(result?.error==='duplicate_name'){
+            return returnToVisitorLobby(
+              'That name is already taken. Please choose another.'
+            );
+          }
+
+          if(result?.error==='room_full'){
+            landing('This party is full.');
+            return;
+          }
+
+          landing(roomError(result?.error));
+          return;
+        }
+
+        roomSnapshot=result.room;
+        isHost=result.room.hostId===uid;
+        saveRoomCode(roomCode);
+        renderLobby();
+      });
+    });
+
+  }catch(e){
+    isVisitor=true;
+    if(btn)btn.disabled=false;
+    toast(e.message||'Unable to join party.');
+  }
+}
+
+
+function returnToVisitorLobby(message=''){
+  if(socket){
+    socket.disconnect();
+    socket=null;
+  }
+
+  isVisitor=true;
+
+  const savedToken=token;
+  token='';
+
+  connectSocket(()=>{
+    socket.emit('room:visit',roomCode,result=>{
+      if(!result?.ok){
+        token=savedToken;
+        landing(roomError(result?.error));
+        return;
+      }
+
+      roomSnapshot=result.room;
+      token=savedToken;
+      renderLobby(message);
+    });
+  });
+
+  token=savedToken;
+}
+
+
+function renderLobby(message=''){
+  if(!roomSnapshot)return;
+
+  const players=roomSnapshot.players||[];
+
+  show(`
+    <div class="big">🎉</div>
+    <h1>Party Lobby</h1>
+    <div class="code">${esc(roomSnapshot.code)}</div>
+
+    <h2>Players (${players.length})</h2>
+
+    <div class="panel">
+      ${players.map(p=>`
+        <div class="player-row">
+          <span>${esc(p.avatar||'👤')}</span>
+          <strong>${esc(p.name)}</strong>
+          <span class="muted">
+            ${p.reconnecting?'Reconnecting…':p.online?'Connected':'Offline'}
+          </span>
+          ${p.ready?'<span>Ready ✓</span>':''}
+        </div>
+      `).join('')}
+    </div>
+
+    ${isVisitor?`
+      <div class="panel">
+        <h2>Join this party</h2>
+        <label>Your name</label>
+        <input id="visitorName" maxlength="16"
+          autocomplete="nickname"
+          placeholder="Enter your name">
+        <button id="visitorReadyBtn" onclick="joinAsPlayer()">
+          Ready
+        </button>
+      </div>
+    `:`
+      <p>Waiting for players to join…</p>
+    `}
+
+    <p id="toast" class="error">${esc(message)}</p>
+  `);
+}
+
+
+function roomError(error){
+  const messages={
+    not_found:'Room not found. Please check the room code.',
+    in_progress:'This party has already started.',
+    room_full:'This party is full.',
+    unauthorized:'Unable to join this party.',
+    duplicate_name:'That name is already taken.'
+  };
+
+  return messages[error]||'Unable to join the party. Please try again.';
 }
 
 
@@ -370,58 +523,6 @@ function showJoinSetup(code=''){
 
     <p id="toast" class="error"></p>
   `);
-}
-
-
-function renderLobby(){
-  if(!roomSnapshot)return;
-
-  const players=roomSnapshot.players||[];
-
-  show(`
-    <div class="big">🎉</div>
-    <h1>Party Lobby</h1>
-    <div class="code">${esc(roomSnapshot.code)}</div>
-
-    <h2>Players (${players.length})</h2>
-
-    <div class="panel">
-      ${players.length
-        ? players.map(p=>`
-          <div class="player-row">
-            <span>${esc(p.avatar||'👤')}</span>
-            <strong>${esc(p.name)}</strong>
-            <span class="muted">
-              ${p.reconnecting?'Reconnecting…':p.online?'Connected':'Waiting'}
-            </span>
-            ${p.ready?'<span>Ready ✓</span>':''}
-          </div>
-        `).join('')
-        : '<p>No players have joined yet.</p>'
-      }
-    </div>
-
-    ${isVisitor
-      ? '<p>Enter your name to join the party.</p>'
-      : '<p>Waiting for players to join…</p>'
-    }
-
-    <p id="toast" class="error"></p>
-  `);
-}
-
-
-function roomError(error){
-  const messages={
-    not_found:'Room not found. Please check the room code.',
-    in_progress:'This party has already started.',
-    room_full:'This party is full.',
-    unauthorized:'Unable to join this party.',
-    duplicate_name:'That name is already taken. Please choose another name.',
-    name_required:'Please enter your name.',
-  };
-
-  return messages[error]||'Unable to enter the party.';
 }
 
 
