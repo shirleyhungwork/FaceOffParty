@@ -45,270 +45,92 @@ async function api(url,options={}){
   if(!response.ok)throw new Error(data.error||`Request failed (${response.status})`);
   return data;
 }
+
+
 function landing(message=''){
   if(socket){socket.disconnect();socket=null;}
-  show(`<div class="big">🎉</div><h1>FaceOffParty</h1>
-  <p>Four fast party games. Everyone plays on their own device.</p>
-  <div class="panel">
-    <h2>Create a room</h2>
-    <input id="createName" maxlength="16" autocomplete="nickname" placeholder="Your player name">
-    <div><button id="createBtn" onclick="createRoom()">Create room</button></div>
-  </div>
-  <div class="panel">
-    <h2>Join a room</h2>
-    <input id="joinName" maxlength="16" autocomplete="nickname" placeholder="Your player name">
-    <input id="joinCode" maxlength="5" autocapitalize="characters" placeholder="5-character room code" value="${esc(new URLSearchParams(location.search).get('room')||'')}">
-    <div><button onclick="joinRoom()">Join room</button></div>
-  </div>
-  <p id="toast" class="error">${esc(message)}</p>
-  );
-}
-function chooseMode(mode){selectedMode=mode;landing();}
-function getName(id){return ($('#'+id)?.value||'').trim().slice(0,16);}
-async function restoreIdentity(){
-  if(!token||!uid||!playerName){
-    throw new Error('No saved player identity.');
+
+  const roomFromQR=new URLSearchParams(location.search).get('room');
+
+  if(roomFromQR){
+    showJoinSetup(roomFromQR);
+    return;
   }
 
-  const data=await api('/api/auth/restore',{
-    method:'POST',
-    body:JSON.stringify({
-      token,
-      name:playerName
-    })
-  });
+  show(`
+    <div class="big">🎉</div>
+    <h1>FaceOffParty</h1>
+    <p>Fast party games. Everyone plays on their own device.</p>
 
-  token=data.token;
-  uid=data.uid;
-  playerName=data.name;
-
-  saveIdentity();
-
-  return data;
-}
-
-async function guest(name){
-  if(!name)throw new Error('Please enter your player name.');
-
-  // Reuse and renew the saved identity if the name is unchanged.
-  if(token&&uid&&playerName===name){
-    try{
-      await restoreIdentity();
-      return {token,uid,name:playerName};
-    }catch(e){
-      console.warn('Saved identity could not be restored. Creating a new one.',e);
-
-      token='';
-      uid='';
-    }
-  }
-
-  const data=await api('/api/auth/guest',{
-    method:'POST',
-    body:JSON.stringify({name})
-  });
-
-  token=data.token;
-  uid=data.uid;
-  playerName=data.name;
-
-  saveIdentity();
-
-  return data;
-}
-function connectSocket(onConnected){
-  if(typeof window.io!=='function')throw new Error('The multiplayer connection library did not load. Please refresh the page.');
-  socket=io({auth:{token},transports:['websocket','polling'],reconnection:true,timeout:10000});
-  socket.on('connect',()=>{toast('Connected');if(onConnected)onConnected();});
-  socket.on('connect_error',err=>{toast('Connection error: '+(err.message||'Unable to connect'));});
-  socket.on('disconnect',reason=>{if(roomSnapshot)toast('Disconnected. Reconnecting…');});
-  socket.on('room:update',room=>{roomSnapshot=room;roomCode=room.code;isHost=room.hostId===uid;saveRoomCode(room.code);if(!showingFinal)renderLobby();});
-  socket.on('room:kicked',()=>{clearSavedRoom();roomSnapshot=null;roomCode='';landing('The host removed you from this room.');});
-  socket.on('game:intro',data=>gameIntro(data));
-  socket.on('game:countdown',data=>gameCountdown(data));
-  socket.on('qd:wait',()=>quickDrawWait());
-  socket.on('qd:go',()=>quickDrawGo());
-  socket.on('tf:start',data=>tapFrenzyStart(data));
-  socket.on('pf:start',data=>perfectFiveStart(data));
-  socket.on('tab7:update',data=>tab7Update(data));
-  socket.on('tab7:event',data=>tab7Event(data));
-  socket.on('fakeartist:start',data=>fakeArtistStart(data));
-  socket.on('fakeartist:role',data=>fakeArtistRole(data));
-  socket.on('fakeartist:topic', data => fakeArtistTopic(data));
-  socket.on('fakeartist:topic-wait', data => fakeArtistTopicWait(data));
-  socket.on('fakeartist:update',data=>fakeArtistUpdate(data));
-  socket.on('fakeartist:turn',data=>fakeArtistTurn(data));
-  socket.on('fakeartist:stroke-start',data=>fakeArtistStrokeStart(data));
-  socket.on('fakeartist:stroke-points',data=>fakeArtistStrokePoints(data));
-  socket.on('fakeartist:turn-ended',data=>fakeArtistTurnEnded(data));
-  socket.on('fakeartist:round',data=>fakeArtistRound(data));
-  socket.on('fakeartist:voting',data=>fakeArtistVoting(data));
-  socket.on('fakeartist:tie-break',data=>fakeArtistTieBreak(data));
-  socket.on('fakeartist:guess',data=>fakeArtistGuess(data));
-  socket.on('fakeartist:judge',data=>fakeArtistJudge(data));
-  socket.on('fakeartist:reveal',data=>fakeArtistReveal(data));
-  socket.on('fakeartist:error',data=>fakeArtistError(data));
-  socket.on('balloonblast:start', balloonBlastStart);
-  socket.on('balloonblast:update', balloonBlastUpdate);
-  socket.on('balloonblast:guess-result', balloonBlastGuessResult);
-  socket.on('balloonblast:pop', balloonBlastPop);
-  socket.on('balloonblast:error', balloonBlastError);
-  socket.on('game:result',data=>gameResult(data));
-  socket.on('session:end',data=>sessionEnd(data));
-}
-async function createRoom(){
-  const btn=$('#createBtn');if(btn)btn.disabled=true;
-  try{
-    await guest(getName('createName'));
-    const created=await api('/api/rooms',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({mode:selectedMode,maxPlayers:12})});
-	roomCode=created.code;saveRoomCode(roomCode);qrData=created.qr;isHost=true;roomSnapshot=null;showingFinal=false;
-    history.replaceState({},'',`/?room=${roomCode}`);
-    show(`<div class="big">🎉</div><h1>Room created</h1><div class="code">${esc(roomCode)}</div><p>Share this code with everyone joining from their own device.</p>
-      ${qrData?`<img class="qr" src="${qrData}" alt="Room QR code">`:''}
-      <p class="muted">Mode: ${selectedMode==='online'?'Online':'In-person'}</p><div id="lobbyArea"><p>Connecting to your room…</p></div><p id="toast"></p>`);
-    // The server automatically attaches the room creator's socket by guest user ID.
-    // room:update will populate the live lobby.
-	// The server automatically attaches the host using their guest user ID.
-	connectSocket();
-  }catch(e){landing(e.message);}
-}
-async function joinRoom(){
-  const name=getName('joinName'),code=($('#joinCode')?.value||'').trim().toUpperCase();
-  if(!name){toast('Please enter your player name.');return;}
-  if(!/^[A-HJ-NP-Z2-9]{5}$/.test(code)){toast('Enter a valid 5-character room code.');return;}
-  try{
-    await guest(name);roomCode=code;saveRoomCode(roomCode);isHost=false;roomSnapshot=null;showingFinal=false;
-    show(`<div class="big">🚪</div><h1>Joining room</h1><div class="code">${esc(code)}</div><p id="toast">Connecting…</p>`);
-    connectSocket(()=>socket.emit('room:join',code,result=>{
-      if(!result?.ok){landing(roomError(result?.error));return;}
-      roomSnapshot=result.room;renderLobby();
-    }));
-    history.replaceState({},'',`/?room=${code}`);
-  }catch(e){landing(e.message);}
-}
-function roomError(code){
-  return ({not_found:'Room not found. Check the code and try again.',room_full:'This room is full.',in_progress:'This game has already started.',need_2_players:'At least two players are needed to start.',need_3_players:'At least three players are needed to start Fake Artist.',not_host:'Only the host can do that.'})[code]||'Unable to join this room.';
-}
-
-function renderLobby(){
-  if(!roomSnapshot)return;
-
-  const r=roomSnapshot;
-  const players=r.players||[];
-
-  // Always derive host status from the latest server snapshot.
-  isHost=String(r.hostId)===String(uid);
-
-  // Only connected players count toward starting a game.
-  const onlineCount=players.filter(p=>p.online).length;
-
-  const area=$('#lobbyArea');
-
-  const body=`
     <div class="panel">
-      <h2>Room ${esc(r.code)}</h2>
-
-      <p>
-        ${r.mode==='online'?'🌐 Online':'🎉 In-person'}
-        · ${players.length}/${r.max} players
-        · ${onlineCount} connected
-      </p>
-
-      <div class="players">
-        ${players.map(p=>`
-          <div class="player">
-            <span>
-              ${esc(p.avatar)} ${esc(p.name)}
-              ${String(p.id)===String(r.hostId)?'👑':''}
-            </span>
-            <small>
-              <span class="status ${p.online?'online':''}"></span>
-              ${p.reconnecting?'Reconnecting…':p.online?'Connected':'Waiting'}
-            </small>
-          </div>
-        `).join('')}
-      </div>
-
-      <p class="muted">
-        ${onlineCount<2
-          ?`Waiting for ${2-onlineCount} more connected player(s)…`
-          :'The room is ready to start.'}
-      </p>
-
-      ${isHost?`
-        <button
-          onclick="startGame()"
-          ${onlineCount<2?'disabled':''}>
-          Start party
-        </button>
-      `:''}
-
-      <button class="secondary" onclick="copyRoomCode()">
-        Copy room code
+      <button class="big-button" onclick="showCreateSetup()">
+        🎉 Create Party
       </button>
-
-      <button class="secondary" onclick="leaveRoom()">
-        Leave room
+      <button class="big-button" onclick="showJoinSetup()">
+        🚪 Join Party
       </button>
     </div>
-  `;
 
-  if(area){
-    area.innerHTML=body;
-  }else{
-    show(`
-      <div class="big">🎉</div>
-      <h1>Party lobby</h1>
-      ${body}
-      <p id="toast"></p>
-    `);
-  }
+    <p id="toast" class="error">${esc(message)}</p>
+  `);
 }
 
-function copyRoomCode(){if(navigator.clipboard?.writeText)navigator.clipboard.writeText(roomCode).then(()=>toast('Room code copied!')).catch(()=>toast('Room code: '+roomCode));else toast('Room code: '+roomCode);}
-function leaveRoom(){
-  clearSavedRoom();
+function showCreateSetup(){
+  show(`
+    <div class="big">🎉</div>
+    <h1>Create Party</h1>
 
-  const finish=()=>{
-    if(socket){
-      const oldSocket=socket;
-      socket=null;
-      oldSocket.disconnect();
-    }
+    <div class="panel">
+      <label>Your name</label>
+      <input id="createName" maxlength="16"
+        autocomplete="nickname" placeholder="Enter your name">
 
-    roomSnapshot=null;
-    roomCode='';
-    isHost=false;
+      <p>Displaying on a shared screen?</p>
+      <label>
+        <input type="radio" name="shareScreen" value="no" checked>
+        No
+      </label>
+      <label>
+        <input type="radio" name="shareScreen" value="yes">
+        Yes
+      </label>
 
-    history.replaceState({},'',location.pathname);
-    landing();
-  };
+      <button id="createBtn" onclick="createRoom()">
+        Create Party
+      </button>
+      <button class="secondary" onclick="landing()">
+        Back
+      </button>
+    </div>
 
-  if(socket?.connected&&roomCode){
-    socket.emit('room:leave',result=>{
-      if(!result?.ok){
-        toast(roomError(result?.error));
-        return;
-      }
-
-      finish();
-    });
-  }else{
-    finish();
-  }
+    <p id="toast" class="error"></p>
+  `);
 }
-function startGame(){
-  if(!socket)return;
-  socket.emit('room:start',result=>{if(!result?.ok)toast(roomError(result?.error));});
+
+function showJoinSetup(code=''){
+  show(`
+    <div class="big">🚪</div>
+    <h1>Join Party</h1>
+
+    <div class="panel">
+      <label>Room code</label>
+      <input id="joinCode" maxlength="5"
+        autocapitalize="characters"
+        placeholder="Enter 5-character code"
+        value="${esc(code)}">
+
+      <button onclick="joinRoom()">Continue</button>
+      <button class="secondary" onclick="landing()">
+        Back
+      </button>
+    </div>
+
+    <p id="toast" class="error"></p>
+  `);
 }
-function gameIntro(data){
-  clearInterval(tab7ClockTimer);
-  tab7State=null;
-  tab7SubmittedTurnId=null;
-  currentGame=data?.game||'';gameLocked=false;clearInterval(gameTimer);clearInterval(holdInterval);
-  const name=GAMES[currentGame]||'Party game';
-  show(`<div class="big">${GAME_ICONS[currentGame]||'🎮'}</div><p>Get ready!</p><h1>${esc(name)}</h1><p>Everyone is playing on their own device.</p><div class="panel">Stay ready. The round is about to begin.</div><p id="toast"></p>`);
-}
+
+
+
 function gameCountdown(data){
   show(`<div class="big">${Number(data?.n)||'3'}</div><h2>${esc(GAMES[data?.game]||'Get ready')}</h2><p>Get ready to play!</p>`);
 }
@@ -438,9 +260,7 @@ landing();
 
   }else if(inviteCode){
 
-    $('#joinCode').value=inviteCode.toUpperCase();
-    $('#joinName').value=playerName||'';
-    $('#joinName').focus();
+    showJoinSetup(inviteCode.toUpperCase());
 
   }
 })();

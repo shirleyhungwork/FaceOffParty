@@ -32,4 +32,11 @@ table{width:100%;border-collapse:collapse;margin:10px 0}td{padding:8px 6px;borde
 .qr{width:150px;height:150px;object-fit:contain;background:white;padding:7px;border-radius:12px;margin:8px auto}
 .error{color:var(--ac2);font-weight:650}
 #toast{min-height:1.4em;color:var(--ac2);font-size:.9rem}
+.big-button {
+    width: 100%;
+    min-height: 76px;
+    font-size: 1.35rem;
+    margin: 10px 0;
+    border-radius: 16px;
+  }
 @media(max-width:380px){#ui{width:94vw;padding:16px}.mode-grid{gap:6px}.mode{min-height:96px}}
