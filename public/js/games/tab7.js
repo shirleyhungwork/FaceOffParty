@@ -105,16 +105,18 @@ function renderTab7(){
       Count in order. Multiples of 7 or numbers containing 7 require CLAP!
     </p>
 
-    <div class="tab7-turn-status"
-      style="text-align:center;padding:20px 10px">
-      <h1 style="font-size:clamp(28px,7vw,42px)">
-        ${myTurn
-          ? '🎯 YOUR TURN!'
-          : current
-            ? `${esc(current.name)}'s turn`
-            : 'Round restarting…'}
-      </h1>
-
+    
+    <div class="tab7-turn-status" style="text-align:center;padding:20px 10px">
+      <div class="ranking-player" style="justify-content:center">
+        ${current ? jellyAvatar(current,0,players) : ''}
+        <h1 style="font-size:clamp(28px,7vw,42px)">
+          ${myTurn
+            ? 'YOUR TURN!'
+            : current
+              ? `${esc(current.name)}'s turn`
+              : 'Round restarting…'}
+        </h1>
+      </div>
       <p class="muted">
         ${myTurn
           ? 'Call the number or clap!'

@@ -60,16 +60,26 @@ function toast(message){const el=$('#toast');if(el)el.textContent=message||'';}
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
-function jellyAvatar(player, rank=0){
-  const colors=[330,265,165,195,25,45,300,220,125,350,185,285];
-  const identity=String(player?.id||player?.name||'player');
 
-  let hash=0;
-  for(let i=0;i<identity.length;i++){
-    hash=(hash*31+identity.charCodeAt(i))>>>0;
+function jellyAvatar(player, rank=0, roster=null){
+  const identity=String(player?.id||player?.name||'player');
+  const players=roster||roomSnapshot?.players||[];
+
+  // Assign colors by player position, not by a hash that can collide.
+  let index=players.findIndex(
+    p=>String(p.id)===String(player?.id)
+  );
+
+  // Fallback for players not present in the current roster.
+  if(index<0){
+    let hash=0;
+    for(let i=0;i<identity.length;i++){
+      hash=(hash*31+identity.charCodeAt(i))>>>0;
+    }
+    index=hash%360;
   }
 
-  const hue=colors[hash%colors.length];
+  const hue=(18+index*137.508)%360;
   const safeRank=Math.max(0,Math.min(3,Number(rank)||0));
 
   return `
@@ -85,6 +95,7 @@ function jellyAvatar(player, rank=0){
     </span>
   `;
 }
+
 
 async function api(url,options={}){
   const response=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});

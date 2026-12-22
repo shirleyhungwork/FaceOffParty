@@ -86,19 +86,19 @@ function faRole(data){
 
 
 function faUpdate(data){faState={...(faState||{}),...data};if(data?.role&&(!faMyRole||faMyRole!==data.role))faRole({role:data.role,word:data.word});faRenderPlayers();}
+
 function faRenderPlayers() {
-  const el = document.querySelector('#faPlayers');
+  const el=document.querySelector('#faPlayers');
+  if(!el||!faState)return;
 
-  if (!el || !faState) return;
-
-  el.innerHTML = (faState.players || []).map(p => `
-    <span class="fa-player ${p.id === faState.activePlayerId ? 'active' : ''}">
-      <span class="fa-color-dot"
-        style="background:${faPlayerColor(p.id)}"></span>
-      ${esc(p.avatar)} ${esc(p.name)}
+  el.innerHTML=(faState.players||[]).map(p=>`
+    <span class="fa-player ${p.id===faState.activePlayerId?'active':''}">
+      ${jellyAvatar(p,0,faState.players)}
+      ${esc(p.name)}
     </span>
   `).join('');
 }
+
 
 function faTurn(data){
   if(!faState)return;
@@ -114,13 +114,21 @@ function faTurn(data){
 
   const me=data.activePlayerId===uid;
 
-  faMessage(
-    `${faState.tieBreak?'Tie-break drawing':'Round '+data.round+' of 3'} · ${
+  
+  const activePlayer=(faState.players||[]).find(
+    p=>p.id===data.activePlayerId
+  );
+
+  faMessage(`
+    ${jellyAvatar(activePlayer,0,faState.players)}
+    ${faState.tieBreak?'Tie-break drawing':'Round '+data.round+' of 3'}
+    · ${
       me
         ? 'Your turn — draw one continuous line!'
-        : esc((faState.players||[]).find(p=>p.id===data.activePlayerId)?.name||'A player')+' is drawing'
-    }`
-  );
+        : esc(activePlayer?.name||'A player')+' is drawing'
+    }
+  `);
+
 
   const controls=document.querySelector('#faControls');
 
@@ -170,7 +178,11 @@ function faRound(data) {
   // The board is cleared only when a new game starts.
   faMessage(`Starting drawing round ${data.round} of ${data.total}…`);
 }
-function faVoting(data){faState.phase='voting';faState.eligible=data.eligible;clearInterval(faTurnTimer);faMessage('Who is the Fake Artist? Cast your vote.');const controls=document.querySelector('#faControls');if(!controls)return;controls.innerHTML=`<h3>${data.tieBreak?'Tie-break vote':'Vote for the Fake Artist'}</h3><div class="fa-votes">${(data.players||[]).map(p=>`<button class="secondary" onclick="faVote('${p.id}')">${esc(p.avatar)} ${esc(p.name)}</button>`).join('')}</div>`;faRenderPlayers();}
+function faVoting(data){faState.phase='voting';faState.eligible=data.eligible;clearInterval(faTurnTimer);faMessage('Who is the Fake Artist? Cast your vote.');const controls=document.querySelector('#faControls');if(!controls)return;controls.innerHTML=`<h3>${data.tieBreak?'Tie-break vote':'Vote for the Fake Artist'}</h3><div class="fa-votes">${(data.players||[])
+  .map(p=>`<button class="secondary" onclick="faVote('${p.id}')">
+            ${jellyAvatar(p,0,faState.players)}
+            ${esc(p.name)}
+          </button>`).join('')}</div>`;faRenderPlayers();}
 function faVote(id){faSend({type:'fakeartist:vote',target:id});const c=document.querySelector('#faControls');if(c)c.innerHTML='<p>Your vote is in. Waiting for everyone…</p>';}
 function faTieBreak(data){faMessage('Tie! Only the tied players will draw one more stroke.');}
 function faGuess(data){faState.phase='guessing';const controls=document.querySelector('#faControls');if(uid===data.fakeId){faMessage('You were identified! Guess the secret word to steal the win.');if(controls)controls.innerHTML='<input id="faGuess" maxlength="60" placeholder="Your guess"><button onclick="faSubmitGuess()">Submit guess</button>';}

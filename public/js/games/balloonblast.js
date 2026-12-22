@@ -95,7 +95,10 @@ function bbRender() {
     <div class="bb-player ${
       eliminated.has(p.id) ? 'eliminated' : ''
     } ${p.id === bbState.activePlayerId ? 'active' : ''}">
-      <span>${esc(p.avatar)} ${esc(p.name)}</span>
+      <span class="jelly-player">
+        ${jellyAvatar(p,0,bbState.players)}
+        <span>${esc(p.name)}</span>
+      </span>
       <span>
         ${
           eliminated.has(p.id)
@@ -125,17 +128,22 @@ function bbRender() {
         </div>
       </div>
 
+      
       <div class="bb-turn">
         ${
           me
-            ? "<strong>It's your turn!</strong>"
-            : `Waiting for ${
-                esc(
-                  bbState.players?.find(
-                    p => p.id === bbState.activePlayerId
-                  )?.name || 'the next player'
-                )
-              }…`
+            ? `<strong>It's your turn!</strong>`
+            : (() => {
+                const current=bbState.players?.find(
+                  p=>p.id===bbState.activePlayerId
+                );
+                return current
+                  ? `<span class="jelly-player">
+                      ${jellyAvatar(current,0,bbState.players)}
+                      <strong> ${esc(current.name)}'s turn</strong>
+                    </span>`
+                  : 'Waiting for the next player…';
+              })()
         }
       </div>
 
