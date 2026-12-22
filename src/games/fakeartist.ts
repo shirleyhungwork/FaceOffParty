@@ -15,6 +15,11 @@ type FAState = {
   strokeStarted: boolean; strokeEnded: boolean; votes: Map<string,string>; guessSubmitted: boolean;
   resolve: (rows: any[]) => void; finished: boolean;
   missed: Set<string>;
+  strokes: Array<{
+    playerId: string;
+    turnId: number;
+    points: Point[];
+  }>;
 };
 const WORDS = ['Pineapple','Airplane','Volcano','Guitar','Penguin','Castle','Pizza','Rainbow','Bicycle','Octopus','Spaceship','Waterfall','Cactus','Dragon','Popcorn','Snowman','Telescope','Dinosaur','Hamburger','Lighthouse'];
 const TURN_MS = 60_000;
@@ -26,7 +31,23 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
   const publicPlayers = (room:Room) => [...room.players.values()].map(p=>({id:p.id,name:p.name,avatar:p.avatar}));
   function emit(room:Room,event:string,data:any){io.to(room.code).emit(event,data);}
   function current(room:Room){const s=states.get(room)!;return s.order[s.turnIndex]||'';}
-  function snapshot(room:Room, uid?:string){const s=states.get(room)!;return {phase:s.phase,round:s.round,tieBreak:s.tieBreak,turnId:s.turnId,activePlayerId:current(room),turnEndsAt:s.turnEndsAt,serverNow:Date.now(),players:publicPlayers(room),eligible:s.eligible,hasVoted:s.votes.has(uid||''),role:uid===s.fakeId?'fake':uid===s.providerId?'provider':'artist',word:uid===s.fakeId?null:s.word,providerId:s.providerId};}
+  function snapshot(room:Room, uid?:string){
+    const s=states.get(room)!;
+    return {
+      phase:s.phase,
+      round:s.round,
+      tieBreak:s.tieBreak,
+      turnId:s.turnId,
+      activePlayerId:current(room),
+      turnEndsAt:s.turnEndsAt,
+      serverNow:Date.now(),
+      players:publicPlayers(room),
+      eligible:s.eligible,hasVoted:s.votes.has(uid||''),
+      role:uid===s.fakeId?'fake':uid===s.providerId?'provider':'artist',
+      word:uid===s.fakeId?null:s.word,providerId:s.providerId,
+      strokes: s.strokes
+    };
+  }
   function getResumeSnapshot(room: Room, uid: string) {
     const s = states.get(room);
   
@@ -446,6 +467,12 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
 
     s.strokeStarted = true;
 
+    s.strokes.push({
+      playerId: uid,
+      turnId: s.turnId,
+      points: []
+    });
+
     emit(room, 'fakeartist:stroke-start', {
       playerId: uid,
       turnId: s.turnId
@@ -468,6 +495,19 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
       : [];
 
     if (pts.length) {
+      const stroke = [...s.strokes].reverse().find(
+        item => item.turnId === s.turnId && item.playerId === uid
+      );
+    
+      if (stroke) {
+        stroke.points.push(...pts);
+    
+        // Keep the in-memory drawing history bounded.
+        if (stroke.points.length > 5000) {
+          stroke.points.splice(0, stroke.points.length - 5000);
+        }
+      }
+    
       emit(room, 'fakeartist:stroke-points', {
         playerId: uid,
         turnId: s.turnId,
@@ -540,6 +580,7 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
     guessSubmitted: false,
     resolve: () => {},
     finished: false,
+    strokes: [],
     missed: new Set()
   };
 
