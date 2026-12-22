@@ -996,7 +996,16 @@ landing();
 
         roomSnapshot=result.room;
         isHost=result.room.hostId===uid;
-        renderLobby();
+
+        if(result.room.state==='lobby'){
+          renderLobby();
+        }else{
+          show(`
+            <div class="big">🔄</div>
+            <h2>Reconnected!</h2>
+            <p>Restoring your ongoing game...</p>
+          `);
+        }
       });
     });
 
