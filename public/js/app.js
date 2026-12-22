@@ -47,6 +47,64 @@ async function api(url,options={}){
 }
 
 
+async function createRoom(){
+  const btn=$('#createBtn');
+  const name=getName('createName');
+
+  if(!name){
+    toast('Please enter your name.');
+    return;
+  }
+
+  if(btn)btn.disabled=true;
+
+  try{
+    await guest(name);
+
+    // Remember the host's shared-screen intention.
+    const shareChoice=$('input[name="shareScreen"]:checked');
+    const shareScreen=shareChoice?.value==='yes';
+
+    const created=await api('/api/rooms',{
+      method:'POST',
+      headers:{Authorization:'Bearer '+token},
+      body:JSON.stringify({
+        mode:'online',
+        maxPlayers:12,
+        shareScreen
+      })
+    });
+
+    roomCode=created.code;
+    saveRoomCode(roomCode);
+    qrData=created.qr;
+    isHost=true;
+    roomSnapshot=null;
+    showingFinal=false;
+
+    history.replaceState({},'',`/?room=${roomCode}`);
+
+    show(`
+      <div class="big">🎉</div>
+      <h1>Party created!</h1>
+      <div class="code">${esc(roomCode)}</div>
+      <p>Share this code with everyone joining.</p>
+      ${qrData?`<img class="qr" src="${qrData}" alt="Room QR code">`:''}
+      <div id="lobbyArea">
+        <p>Connecting to your party…</p>
+      </div>
+      <p id="toast"></p>
+    `);
+
+    connectSocket();
+
+  }catch(e){
+    if(btn)btn.disabled=false;
+    toast(e.message||'Could not create party.');
+  }
+}
+
+
 function landing(message=''){
   if(socket){socket.disconnect();socket=null;}
 
