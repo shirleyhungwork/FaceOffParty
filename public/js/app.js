@@ -202,6 +202,35 @@ function connectSocket(onConnected){
     landing('The host cancelled this party.');
   });
 
+  socket.on('session:choose-game',data=>{
+    const games=Array.isArray(data?.games)?data.games:[];
+    const round=Number(data?.round)||1;
+    const total=Number(data?.total)||1;
+
+    if(isHost){
+      renderHostGameSelection(games,round,total);
+    }else{
+      show(`
+        <div class="big">🎮</div>
+        <h1>Choosing the next game</h1>
+        <p>Game ${round} of ${total}</p>
+        <p>The host is choosing. Please wait...</p>
+      `);
+    }
+  });
+
+  socket.on('session:game-selected',data=>{
+    const game=data?.game;
+    const name=GAMES[game]||'Next game';
+
+    show(`
+      <div class="big">${GAME_ICONS[game]||'🎮'}</div>
+      <h1>${esc(name)} selected!</h1>
+      <p>Game ${Number(data?.round)||1} of ${Number(data?.total)||1}</p>
+      <p>Preparing the game...</p>
+    `);
+  });
+
   socket.on('game:intro',data=>gameIntro(data));
 
   socket.on('game:ready-check',data=>{
@@ -269,6 +298,63 @@ function connectSocket(onConnected){
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
+}
+
+
+function renderHostGameSelection(games,round,total){
+  const available=games.filter(game=>GAMES[game]);
+
+  show(`
+    <div class="big">🎮</div>
+    <h1>Choose the Next Game</h1>
+    <p>Game ${round} of ${total}</p>
+    <p>Select a game for everyone to play.</p>
+
+    <div class="panel">
+      ${available.map(game=>`
+        <button
+          class="big-button"
+          onclick="chooseSessionGame('${game}')">
+          ${GAME_ICONS[game]||'🎮'}
+          ${esc(GAMES[game])}
+        </button>
+      `).join('')}
+    </div>
+
+    <p id="gameSelectionStatus" class="muted"></p>
+  `);
+
+  if(available.length===0){
+    const status=$('#gameSelectionStatus');
+    if(status)status.textContent='No games are currently available.';
+  }
+}
+
+
+function chooseSessionGame(game){
+  if(!socket?.connected||!isHost)return;
+
+  const status=$('#gameSelectionStatus');
+  if(status)status.textContent='Selecting game...';
+
+  document.querySelectorAll('.panel button').forEach(button=>{
+    button.disabled=true;
+  });
+
+  socket.emit('session:choose-game',game,result=>{
+    if(!result?.ok){
+      if(status){
+        status.textContent=
+          result?.error==='not_host'
+            ?'Only the host can choose the game.'
+            :'Could not select this game. Please try again.';
+      }
+
+      document.querySelectorAll('.panel button').forEach(button=>{
+        button.disabled=false;
+      });
+    }
+  });
 }
 
 

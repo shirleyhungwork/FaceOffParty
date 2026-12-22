@@ -73,13 +73,23 @@ export type GameReadyCheck = {
   finished: boolean;
 };
 
+
 export type Room = {
   code: string;
   hostId: string;
   mode: string;
   max: number;
+
   gameCount: number;
   gameSelectionMode: 'random' | 'manual';
+
+  gameSelectionPending?: {
+    round: number;
+    total: number;
+    games: string[];
+    resolve: (game: string) => void;
+  };
+
   state: 'lobby' | 'playing';
   players: Map<string, Player>;
   round?: StandardRound;
@@ -90,10 +100,5 @@ export type Room = {
   sessionRunning?: boolean;
   activeGame?: string;
   readyCheck?: GameReadyCheck;
-  gameSelectionPending?: {
-    round: number;
-    total: number;
-    games: string[];
-    resolve: (game: string) => void;
-  };
 };
+
