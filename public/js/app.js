@@ -1011,14 +1011,255 @@ function showJoinSetup(code=''){
 }
 
 
+
 function gameIntro(data){
   currentGame=data?.game||'';
   gameLocked=true;
 
+  const demos={
+    quickdraw:{
+      instruction:'Wait for the screen to turn green. Then tap as quickly as possible. Tap early and you lose!',
+      visual:`
+        <div class="demo-quickdraw">
+          <div class="demo-light">WAIT</div>
+          <div class="demo-light go">TAP!</div>
+          <div class="demo-finger">👆</div>
+        </div>`
+    },
+    tapfrenzy:{
+      instruction:'Tap the button as many times as you can before the timer runs out!',
+      visual:`
+        <div class="demo-tap">
+          <div class="demo-tap-button">TAP!</div>
+          <div class="demo-finger">👆</div>
+          <div class="demo-tap-count">+1　+1　+1</div>
+        </div>`
+    },
+    perfectfive:{
+      instruction:'Press and hold the button. Release when you think exactly 5 seconds have passed!',
+      visual:`
+        <div class="demo-perfect">
+          <div class="demo-clock">5.00</div>
+          <div class="demo-hold">HOLD</div>
+          <div class="demo-finger">👆</div>
+        </div>`
+    },
+    tab7:{
+      instruction:'Count in order. When the number contains 7 or is a multiple of 7, clap instead of saying the number!',
+      visual:`
+        <div class="demo-tab7">
+          <span>5</span>
+          <span>6</span>
+          <strong>👏</strong>
+          <span>8</span>
+          <span>9</span>
+        </div>`
+    },
+    fakeartist:{
+      instruction:'Everyone draws the secret word, except the Fake Artist, who must blend in without knowing the word. Then vote to find the Fake Artist!',
+      visual:`
+        <div class="demo-fake">
+          <div class="demo-paper">
+            <svg viewBox="0 0 180 110" aria-hidden="true">
+              <path d="M25 80 L55 30 L85 80 Z M55 30 L55 80
+                M105 80 Q105 35 140 35 Q175 35 175 80"
+                fill="none" stroke="currentColor"
+                stroke-width="5" stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-dasharray="300"
+                class="demo-drawing"/>
+            </svg>
+          </div>
+          <div class="demo-artist">🎨　🤫　🗳️</div>
+        </div>`
+    },
+    balloonblast:{
+      instruction:'Take turns guessing the secret number within the current range. Guess the secret number and your balloon pops!',
+      visual:`
+        <div class="demo-balloon">
+          <div class="demo-balloon-icon">🎈</div>
+          <div class="demo-balloon-guess">Guess: 42</div>
+          <div class="demo-balloon-pop">💥</div>
+        </div>`
+    }
+  };
+
+  const demo=demos[currentGame]||{
+    instruction:'Get ready to play!',
+    visual:'<div class="big">🎮</div>'
+  };
+
   show(`
+    <style>
+      .demo-card{
+        max-width:520px;
+        margin:20px auto;
+        padding:20px;
+        border-radius:18px;
+        background:var(--panel,rgba(128,128,128,.12));
+        text-align:center;
+        overflow:hidden;
+      }
+      .demo-scene{
+        min-height:150px;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        position:relative;
+        overflow:hidden;
+      }
+      .demo-quickdraw,.demo-tap,.demo-perfect,
+      .demo-tab7,.demo-fake,.demo-balloon{
+        position:relative;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        gap:12px;
+        min-height:130px;
+        font-size:26px;
+      }
+      .demo-light{
+        padding:15px;
+        border-radius:12px;
+        background:#777;
+        color:white;
+        font-weight:bold;
+        animation:demo-wait 2.4s infinite;
+      }
+      .demo-light.go{
+        background:#16a34a;
+        animation:demo-go 2.4s infinite;
+      }
+      .demo-finger{
+        font-size:38px;
+        animation:demo-tap-motion .8s infinite alternate;
+      }
+      .demo-tap-button,.demo-hold{
+        padding:20px 28px;
+        border-radius:14px;
+        background:var(--ac);
+        color:white;
+        font-weight:bold;
+      }
+      .demo-tap-button{
+        animation:demo-pulse .6s infinite alternate;
+      }
+      .demo-tap-count{
+        position:absolute;
+        bottom:0;
+        font-size:16px;
+        animation:demo-count 1.2s infinite;
+      }
+      .demo-perfect{
+        flex-direction:column;
+        gap:8px;
+      }
+      .demo-clock{
+        font-size:38px;
+        font-weight:bold;
+        animation:demo-clock 2s infinite;
+      }
+      .demo-hold{
+        padding:10px 25px;
+        animation:demo-pulse 1s infinite alternate;
+      }
+      .demo-tab7 span,.demo-tab7 strong{
+        padding:12px;
+        border-radius:10px;
+        background:var(--ac);
+        color:white;
+      }
+      .demo-tab7 strong{
+        background:#16a34a;
+        animation:demo-clap .7s infinite alternate;
+      }
+      .demo-paper{
+        padding:12px;
+        border-radius:12px;
+        background:white;
+        color:#333;
+      }
+      .demo-drawing{
+        animation:demo-draw 2.5s infinite;
+      }
+      .demo-artist{
+        position:absolute;
+        bottom:0;
+        font-size:22px;
+      }
+      .demo-balloon{
+        flex-direction:column;
+      }
+      .demo-balloon-icon{
+        font-size:65px;
+        animation:demo-balloon 1.2s infinite;
+      }
+      .demo-balloon-guess{
+        font-size:16px;
+      }
+      .demo-balloon-pop{
+        position:absolute;
+        font-size:48px;
+        opacity:0;
+        animation:demo-pop 1.2s infinite;
+      }
+      @keyframes demo-wait{
+        0%,65%{opacity:1}
+        70%,100%{opacity:.35}
+      }
+      @keyframes demo-go{
+        0%,65%{opacity:.3}
+        70%,100%{opacity:1}
+      }
+      @keyframes demo-tap-motion{
+        from{transform:translateY(-12px)}
+        to{transform:translateY(8px)}
+      }
+      @keyframes demo-pulse{
+        from{transform:scale(1)}
+        to{transform:scale(.92)}
+      }
+      @keyframes demo-count{
+        0%{opacity:0;transform:translateY(8px)}
+        40%,80%{opacity:1;transform:translateY(0)}
+        100%{opacity:0}
+      }
+      @keyframes demo-clock{
+        0%{transform:scale(1)}
+        50%{transform:scale(1.15)}
+        100%{transform:scale(1)}
+      }
+      @keyframes demo-clap{
+        from{transform:scale(1)}
+        to{transform:scale(1.2)}
+      }
+      @keyframes demo-draw{
+        from{stroke-dashoffset:300}
+        to{stroke-dashoffset:0}
+      }
+      @keyframes demo-balloon{
+        0%,70%{transform:translateY(0) scale(1);opacity:1}
+        85%,100%{transform:translateY(-15px) scale(.2);opacity:0}
+      }
+      @keyframes demo-pop{
+        0%,70%{opacity:0;transform:scale(.3)}
+        85%,100%{opacity:1;transform:scale(1.2)}
+      }
+      @media(prefers-reduced-motion:reduce){
+        .demo-card *{animation:none!important}
+      }
+    </style>
+
     <div class="big">${GAME_ICONS[currentGame]||'🎮'}</div>
     <h1>${esc(GAMES[currentGame]||'Get ready')}</h1>
-    <p>Get ready to play!</p>
+
+    <div class="demo-card">
+      <h2>How to Play</h2>
+      <div class="demo-scene">${demo.visual}</div>
+      <p>${esc(demo.instruction)}</p>
+    </div>
+
+    <p class="muted">Watch the demonstration...</p>
   `);
 }
 

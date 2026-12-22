@@ -2,7 +2,12 @@ import express from 'express';import http from 'http';import {Server} from 'sock
 import jwt from 'jsonwebtoken';import helmet from 'helmet';import cors from 'cors';import QRCode from 'qrcode';
 import fs from 'fs';import path from 'path';
 import {randomInt, randomUUID} from 'crypto';
-import type {Player as P, StandardRound as Round, Room} from './gameTypes';
+import type {
+  Player as P,
+  StandardRound as Round,
+  Room,
+  GameReadyCheck
+} from './gameTypes';
 import {createTab7Game} from './games/tab7';
 import {createQuickDrawGame} from './games/quickdraw';
 import {createTapFrenzyGame} from './games/tapfrenzy';
@@ -166,6 +171,126 @@ const snap=(r:Room)=>({
 });
 const push=(r:Room)=>io.to(r.code).emit('room:update',snap(r));
 
+
+function publishGameReadyCheck(r:Room,check:GameReadyCheck){
+  io.to(r.code).emit('game:ready-update',{
+    game:check.game,
+    players:[...r.players.values()].map(p=>({
+      id:p.id,
+      name:p.name,
+      avatar:p.avatar,
+      online:!!p.online&&!p.reconnecting&&!!p.sock,
+      ready:check.ready.has(p.id),
+      waiting:check.waiting.has(p.id),
+      expired:check.expired.has(p.id)
+    }))
+  });
+}
+
+
+function finishGameReadyCheck(r:Room,check:GameReadyCheck){
+  if(check.finished||check.waiting.size>0)return;
+
+  // Players whose disconnect buffer expired no longer block the start.
+  const blockers=[...r.players.values()].filter(p=>
+    !check.expired.has(p.id)&&
+    !check.ready.has(p.id)
+  );
+
+  if(blockers.length>0)return;
+
+  check.finished=true;
+
+  for(const timer of check.timers.values()){
+    clearTimeout(timer);
+  }
+
+  check.timers.clear();
+
+  io.to(r.code).emit('game:ready-start',{
+    game:check.game
+  });
+
+  if(r.readyCheck===check){
+    r.readyCheck=undefined;
+  }
+
+  check.resolve();
+}
+
+
+function addReadyCheckDisconnect(r:Room,check:GameReadyCheck,uid:string){
+  if(
+    check.finished||
+    check.ready.has(uid)||
+    check.waiting.has(uid)||
+    check.expired.has(uid)
+  )return;
+
+  check.waiting.add(uid);
+
+  const timer=setTimeout(()=>{
+    if(r.readyCheck!==check||check.finished)return;
+
+    check.timers.delete(uid);
+    check.waiting.delete(uid);
+    check.expired.add(uid);
+
+    publishGameReadyCheck(r,check);
+    finishGameReadyCheck(r,check);
+  },30_000);
+
+  check.timers.set(uid,timer);
+  publishGameReadyCheck(r,check);
+}
+
+
+function waitForGameReady(r:Room,game:string):Promise<void>{
+  // Clean up any previous Ready Check.
+  if(r.readyCheck){
+    for(const timer of r.readyCheck.timers.values()){
+      clearTimeout(timer);
+    }
+    r.readyCheck.finished=true;
+    r.readyCheck.resolve();
+  }
+
+  return new Promise<void>(resolve=>{
+    const check:GameReadyCheck={
+      game,
+      ready:new Set<string>(),
+      waiting:new Set<string>(),
+      expired:new Set<string>(),
+      timers:new Map<string,ReturnType<typeof setTimeout>>(),
+      resolve,
+      finished:false
+    };
+
+    r.readyCheck=check;
+
+    // Players already disconnected when the demo begins
+    // receive their own 30-second buffer.
+    for(const p of r.players.values()){
+      if(!p.online||p.reconnecting||!p.sock){
+        addReadyCheckDisconnect(r,check,p.id);
+      }
+    }
+
+    io.to(r.code).emit('game:ready-check',{
+      game,
+      players:[...r.players.values()].map(p=>({
+        id:p.id,
+        name:p.name,
+        avatar:p.avatar
+      }))
+    });
+
+    publishGameReadyCheck(r,check);
+    finishGameReadyCheck(r,check);
+  });
+}
+
+
 function transferHost(r:Room){
   const nextHost=[...r.players.values()].find(p=>p.online);
 
@@ -296,6 +421,22 @@ io.on('connection',s=>{
 
     p.sock=s.id;
     p.online=true;
+
+    // If this player reconnects during the Ready Check,
+    // cancel their individual disconnect buffer.
+    const check=r.readyCheck;
+
+    if(check&&!check.finished&&check.waiting.has(p.id)){
+      check.waiting.delete(p.id);
+
+      const timer=check.timers.get(p.id);
+      if(timer)clearTimeout(timer);
+
+      check.timers.delete(p.id);
+
+      publishGameReadyCheck(r,check);
+      finishGameReadyCheck(r,check);
+    }
 
     // If the previous host is offline, the reconnecting player becomes host.
     const currentHost=r.players.get(r.hostId);
@@ -470,6 +611,43 @@ io.on('connection',s=>{
     cb?.({ok:true,ready:p.ready});
   });
 
+  s.on('game:ready',(game:string,cb?:Function)=>{
+    const r=rooms.get(s.data.code);
+    if(!r)return cb?.({error:'not_found'});
+  
+    const check=r.readyCheck;
+    if(!check||check.finished){
+      return cb?.({error:'no_ready_check'});
+    }
+  
+    if(game!==check.game){
+      return cb?.({error:'wrong_game'});
+    }
+  
+    const p=r.players.get(uid);
+  
+    if(!p||p.sock!==s.id||!p.online||p.reconnecting){
+      return cb?.({error:'not_connected'});
+    }
+  
+    check.ready.add(uid);
+  
+    // Reconnecting within the 30-second buffer cancels
+    // this player's individual waiting timer.
+    if(check.waiting.has(uid)){
+      check.waiting.delete(uid);
+  
+      const timer=check.timers.get(uid);
+      if(timer)clearTimeout(timer);
+  
+      check.timers.delete(uid);
+    }
+  
+    publishGameReadyCheck(r,check);
+    finishGameReadyCheck(r,check);
+  
+    cb?.({ok:true});
+  });
 
   s.on('room:kick',(id:string)=>{const r=rooms.get(s.data.code);if(!r||r.hostId!==uid||id===uid||r.state!=='lobby')return;
     const p=r.players.get(id);
@@ -580,6 +758,14 @@ s.on('disconnect',()=>{
   p.sock=undefined;
   p.online=true;
   p.reconnecting=true;
+
+  // A player who hasn't confirmed Ready gets a 30-second
+  // buffer before they stop blocking the game start.
+  const check=r.readyCheck;
+
+  if(check&&!check.finished){
+    addReadyCheckDisconnect(r,check,uid);
+  }
 
   push(r);
 

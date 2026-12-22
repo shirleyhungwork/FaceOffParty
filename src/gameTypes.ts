@@ -63,6 +63,16 @@ export interface BalloonBlastState {
   status: "playing" | "finished";
 }
 
+export type GameReadyCheck = {
+  game: string;
+  ready: Set<string>;
+  waiting: Set<string>;
+  expired: Set<string>;
+  timers: Map<string, ReturnType<typeof setTimeout>>;
+  resolve: () => void;
+  finished: boolean;
+};
+
 export type Room = {
   code: string;
   hostId: string;
@@ -77,4 +87,5 @@ export type Room = {
   expiryTimer?: ReturnType<typeof setTimeout>;
   sessionRunning?: boolean;
   activeGame?: string;
+  readyCheck?: GameReadyCheck;
 };
