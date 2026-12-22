@@ -1160,79 +1160,461 @@ function landing(message=''){
 }
 
 
+
 function showCreateSetup(){
   show(`
-    <div class="big">🎉</div>
-    <h1>Create Party</h1>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
 
-    <div class="panel">
-      <label>Your name</label>
-      <input id="createName" maxlength="16"
-        autocomplete="nickname"
-        placeholder="Enter your name">
+      .create-setup{
+        font-family:'Fredoka',sans-serif;
+        max-width:520px;
+        margin:0 auto;
+        padding:8px 4px 24px;
+      }
 
-      <hr>
+      .create-setup h1{
+        font-family:'Fredoka',sans-serif;
+        font-size:clamp(30px,7vw,42px);
+        font-weight:700;
+        color:#ff70a6;
+        text-shadow:2px 3px 0 rgba(180,70,120,.18);
+        margin:12px 0 22px;
+      }
 
-      <h3>Number of games</h3>
-      <p>How many games do you want to play?</p>
+      .create-setup .setup-panel{
+        padding:22px 18px;
+        border-radius:25px;
+        background:var(--panel,rgba(128,128,128,.10));
+        border:2px solid rgba(255,130,180,.22);
+        box-shadow:0 7px 0 rgba(180,90,140,.10);
+      }
 
-      <input
-        id="gameCount"
-        type="number"
-        min="1"
-        max="20"
-        value="6"
-        inputmode="numeric"
-      >
+      .create-setup .setup-heading{
+        display:block;
+        font-size:21px;
+        font-weight:700;
+        margin:8px 0 10px;
+        color:var(--text);
+      }
 
-      <hr>
+      .create-setup .setup-help{
+        font-size:14px;
+        font-weight:500;
+        opacity:.75;
+        margin:4px 0 14px;
+      }
 
-      <h3>Game selection</h3>
+      .create-setup .setup-input{
+        width:100%;
+        box-sizing:border-box;
+        border:3px solid #ffc0d8;
+        border-radius:17px;
+        padding:14px 16px;
+        font-family:'Fredoka',sans-serif;
+        font-size:19px;
+        font-weight:600;
+        outline:none;
+        background:var(--bg,white);
+        color:var(--text);
+      }
 
-      <label>
+      .create-setup .setup-input:focus{
+        border-color:#ff70a6;
+        box-shadow:0 0 0 4px rgba(255,112,166,.15);
+      }
+
+      .create-setup .setup-divider{
+        border:0;
+        border-top:2px dashed rgba(255,130,180,.3);
+        margin:23px 0;
+      }
+
+      .create-setup .count-control{
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        gap:18px;
+        margin:16px 0 8px;
+      }
+
+      .create-setup .count-arrow{
+        width:54px;
+        height:54px;
+        border:0;
+        border-radius:17px;
+        background:#ff9bc1;
+        color:white;
+        font-family:'Fredoka',sans-serif;
+        font-size:29px;
+        font-weight:700;
+        box-shadow:0 5px 0 #df709d;
+        cursor:pointer;
+        transition:transform .12s,opacity .12s;
+      }
+
+      .create-setup .count-arrow:active{
+        transform:translateY(4px);
+        box-shadow:0 1px 0 #df709d;
+      }
+
+      .create-setup .count-arrow:disabled{
+        opacity:.35;
+        cursor:not-allowed;
+      }
+
+      .create-setup .count-display{
+        width:105px;
+        text-align:center;
+      }
+
+      .create-setup .count-display input{
+        width:100%;
+        box-sizing:border-box;
+        text-align:center;
+        border:3px solid #ffc0d8;
+        border-radius:18px;
+        padding:8px 4px;
+        font-family:'Fredoka',sans-serif;
+        font-size:37px;
+        font-weight:700;
+        color:#f06c9f;
+        background:var(--bg,white);
+        outline:none;
+      }
+
+      .create-setup .count-caption{
+        font-size:14px;
+        font-weight:600;
+        color:var(--text);
+        opacity:.7;
+        margin-top:5px;
+      }
+
+      .create-setup .choice-grid{
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:12px;
+        margin:14px 0 4px;
+      }
+
+      .create-setup .choice{
+        position:relative;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        flex-direction:column;
+        gap:5px;
+        min-height:76px;
+        padding:12px 8px;
+        border:3px solid #dedee5;
+        border-radius:19px;
+        background:#e8e8ed;
+        color:#858590;
+        cursor:pointer;
+        font-family:'Fredoka',sans-serif;
+        font-size:17px;
+        font-weight:700;
+        text-align:center;
+        transition:background .18s,border-color .18s,transform .18s;
+        user-select:none;
+      }
+
+      .create-setup .choice input{
+        position:absolute;
+        opacity:0;
+        pointer-events:none;
+      }
+
+      .create-setup .choice .choice-icon{
+        font-size:25px;
+      }
+
+      .create-setup .choice.selected{
+        background:#ffacd0;
+        border-color:#ff70a6;
+        color:#793451;
+        box-shadow:0 5px 0 #e783ad;
+        transform:translateY(-2px);
+      }
+
+      .create-setup .choice:active{
+        transform:translateY(2px);
+      }
+
+      .create-setup .choice.selected .choice-subtitle{
+        color:#793451;
+      }
+
+      .create-setup .choice-subtitle{
+        font-size:11px;
+        font-weight:500;
+        opacity:.8;
+      }
+
+      .create-setup .setup-main-button{
+        width:100%;
+        margin-top:22px;
+        border:0;
+        border-radius:19px;
+        padding:16px;
+        background:#ff70a6;
+        color:white;
+        font-family:'Fredoka',sans-serif;
+        font-size:21px;
+        font-weight:700;
+        box-shadow:0 6px 0 #d94f88;
+        cursor:pointer;
+      }
+
+      .create-setup .setup-main-button:active{
+        transform:translateY(4px);
+        box-shadow:0 2px 0 #d94f88;
+      }
+
+      .create-setup .setup-back-button{
+        width:100%;
+        margin-top:14px;
+        border-radius:17px;
+        font-family:'Fredoka',sans-serif;
+        font-weight:600;
+      }
+
+      @media(max-width:380px){
+        .create-setup .choice{
+          font-size:15px;
+          min-height:70px;
+        }
+        .create-setup .count-control{
+          gap:12px;
+        }
+      }
+    </style>
+
+    <div class="create-setup">
+      <div class="big">🎉</div>
+      <h1>Create Your Party!</h1>
+
+      <div class="setup-panel">
+        <label class="setup-heading" for="createName">
+          YOUR NAME ✨
+        </label>
+
         <input
-          type="radio"
-          name="gameSelectionMode"
-          value="random"
-          checked
+          id="createName"
+          class="setup-input"
+          maxlength="16"
+          autocomplete="nickname"
+          placeholder="Enter your name"
         >
-        Randomly pick games
-      </label>
 
-      <label>
-        <input
-          type="radio"
-          name="gameSelectionMode"
-          value="manual"
-        >
-        Let me choose each game
-      </label>
+        <hr class="setup-divider">
 
-      <hr>
+        <label class="setup-heading">
+          NUMBER OF GAMES 🎮
+        </label>
 
-      <p>Displaying on a shared screen?</p>
+        <p class="setup-help">
+          How many games do you want to play?
+        </p>
 
-      <label>
-        <input type="radio" name="shareScreen" value="no" checked>
-        No
-      </label>
+        <div class="count-control">
+          <button
+            type="button"
+            id="gameCountMinus"
+            class="count-arrow"
+            onclick="adjustGameCount(-1)"
+            aria-label="Decrease number of games">
+            −
+          </button>
 
-      <label>
-        <input type="radio" name="shareScreen" value="yes">
-        Yes
-      </label>
+          <div class="count-display">
+            <input
+              id="gameCount"
+              type="number"
+              min="1"
+              max="20"
+              value="6"
+              inputmode="numeric"
+              aria-label="Number of games"
+              oninput="updateGameCountButtons()"
+              onchange="normalizeGameCount()"
+            >
+            <div class="count-caption">GAMES</div>
+          </div>
 
-      <button id="createBtn" onclick="createRoom()">
-        Create Party
-      </button>
+          <button
+            type="button"
+            id="gameCountPlus"
+            class="count-arrow"
+            onclick="adjustGameCount(1)"
+            aria-label="Increase number of games">
+            +
+          </button>
+        </div>
 
-      <button class="secondary" onclick="landing()">
-        Back
-      </button>
+        <hr class="setup-divider">
+
+        <label class="setup-heading">
+          GAME SELECTION 🎲
+        </label>
+
+        <p class="setup-help">
+          Who gets to pick the games?
+        </p>
+
+        <div class="choice-grid">
+          <label class="choice selected" id="randomChoice">
+            <input
+              type="radio"
+              name="gameSelectionMode"
+              value="random"
+              checked
+              onchange="updateSetupChoices()"
+            >
+            <span class="choice-icon">🎲</span>
+            <span>RANDOM</span>
+            <span class="choice-subtitle">Surprise me!</span>
+          </label>
+
+          <label class="choice" id="manualChoice">
+            <input
+              type="radio"
+              name="gameSelectionMode"
+              value="manual"
+              onchange="updateSetupChoices()"
+            >
+            <span class="choice-icon">🎮</span>
+            <span>MANUAL</span>
+            <span class="choice-subtitle">I choose!</span>
+          </label>
+        </div>
+
+        <hr class="setup-divider">
+
+        <label class="setup-heading">
+          SHARED SCREEN? 📺
+        </label>
+
+        <div class="choice-grid">
+          <label class="choice selected" id="shareNoChoice">
+            <input
+              type="radio"
+              name="shareScreen"
+              value="no"
+              checked
+              onchange="updateSetupChoices()"
+            >
+            <span class="choice-icon">📱</span>
+            <span>NO</span>
+          </label>
+
+          <label class="choice" id="shareYesChoice">
+            <input
+              type="radio"
+              name="shareScreen"
+              value="yes"
+              onchange="updateSetupChoices()"
+            >
+            <span class="choice-icon">📺</span>
+            <span>YES</span>
+          </label>
+        </div>
+
+        <button
+          id="createBtn"
+          class="setup-main-button"
+          onclick="createRoom()">
+          🎉 CREATE PARTY!
+        </button>
+
+        <button
+          class="secondary setup-back-button"
+          onclick="landing()">
+          Back
+        </button>
+      </div>
+
+      <p id="toast" class="error"></p>
     </div>
-
-    <p id="toast" class="error"></p>
   `);
+
+  updateSetupChoices();
+  updateGameCountButtons();
+}
+
+function updateSetupChoices(){
+  const groups=[
+    {
+      name:'gameSelectionMode',
+      choices:[
+        ['randomChoice','random'],
+        ['manualChoice','manual']
+      ]
+    },
+    {
+      name:'shareScreen',
+      choices:[
+        ['shareNoChoice','no'],
+        ['shareYesChoice','yes']
+      ]
+    }
+  ];
+
+  groups.forEach(group=>{
+    const selected=$(
+      `input[name="${group.name}"]:checked`
+    )?.value;
+
+    group.choices.forEach(([id,value])=>{
+      const element=$('#'+id);
+      if(element){
+        element.classList.toggle(
+          'selected',
+          selected===value
+        );
+      }
+    });
+  });
+}
+
+function adjustGameCount(change){
+  const input=$('#gameCount');
+  if(!input)return;
+
+  const current=Number(input.value)||6;
+  input.value=Math.max(
+    1,
+    Math.min(20,current+change)
+  );
+
+  updateGameCountButtons();
+}
+
+
+function updateGameCountButtons(){
+  const input=$('#gameCount');
+  if(!input)return;
+
+  const count=Number(input.value);
+  const minus=$('#gameCountMinus');
+  const plus=$('#gameCountPlus');
+
+  if(minus)minus.disabled=count<=1;
+  if(plus)plus.disabled=count>=20;
+}
+
+
+function normalizeGameCount(){
+  const input=$('#gameCount');
+  if(!input)return;
+
+  const count=Number(input.value);
+  input.value=Number.isFinite(count)
+    ?Math.max(1,Math.min(20,Math.round(count)))
+    :6;
+
+  updateGameCountButtons();
 }
 
 
