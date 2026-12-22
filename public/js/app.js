@@ -117,13 +117,19 @@ function connectSocket(onConnected){
   socket.on('disconnect',reason=>{
     if(roomSnapshot)toast('Disconnected. Reconnecting…');
   });
-
+  
   socket.on('room:update',room=>{
     roomSnapshot=room;
     roomCode=room.code;
     isHost=!isVisitor&&room.hostId===uid;
+
     if(!isVisitor)saveRoomCode(room.code);
-    if(!showingFinal)renderLobby();
+
+    // Room updates during a game must not replace the active game screen.
+    // Only show the lobby after the server confirms the room is back in lobby.
+    if(room.state==='lobby'&&!showingFinal){
+      renderLobby();
+    }
   });
 
   socket.on('room:kicked',()=>{
