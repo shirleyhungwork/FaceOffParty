@@ -144,6 +144,7 @@ function connectSocket(onConnected){
     if(roomSnapshot)toast('Disconnected. Reconnecting…');
   });
   
+  
   socket.on('room:update',room=>{
     roomSnapshot=room;
     roomCode=room.code;
@@ -151,12 +152,29 @@ function connectSocket(onConnected){
 
     if(!isVisitor)saveRoomCode(room.code);
 
-    // Room updates during a game must not replace the active game screen.
-    // Only show the lobby after the server confirms the room is back in lobby.
-    if(room.state==='lobby'&&!showingFinal){
+    if(showingFinal)return;
+
+    if(room.state==='lobby'){
       renderLobby();
+      return;
+    }
+
+    if(room.state==='playing'){
+      if(room.activeGame){
+        // Fallback in case the game:intro event was missed.
+        if(currentGame!==room.activeGame){
+          gameIntro({game:room.activeGame});
+        }
+      }else if($('#ui')?.classList.contains('lobby-screen')){
+        show(`
+          <div class="big">🎮</div>
+          <h2>Party started!</h2>
+          <p>Waiting for the next game...</p>
+        `);
+      }
     }
   });
+
 
   socket.on('room:kicked',()=>{
     clearSavedRoom();
@@ -1578,78 +1596,115 @@ const savedRoom = localStorage.getItem(ROOM_KEY);
 
 landing();
 
+
 (async () => {
-  // Invitation links take priority over an older saved room.
-  if (inviteCode) {
-    const code = String(inviteCode)
+  if(inviteCode){
+    const code=String(inviteCode)
       .trim()
       .toUpperCase()
-      .replace(/[\s-]/g, '');
+      .replace(/[\s-]/g,'');
 
-    if (!/^[A-HJ-NP-Z2-9]{5}$/.test(code)) {
+    if(!/^[A-HJ-NP-Z2-9]{5}$/.test(code)){
       showJoinSetup(code);
       toast('This invitation has an invalid room code.');
       return;
     }
 
-    // Enter the party as a visitor.
-    // They can register their player name in the lobby.
+    // If this is a refresh of the player's saved room,
+    // reconnect using their existing authenticated identity.
+    const returningPlayer=
+      token&&uid&&playerName&&
+      savedRoom?.toUpperCase()===code;
+
+    if(returningPlayer){
+      try{
+        await restoreIdentity();
+
+        roomCode=code;
+        showingFinal=false;
+        isVisitor=false;
+
+        show(`
+          <div class="big">🔄</div>
+          <h1>Rejoining party...</h1>
+          <div class="code">${esc(roomCode)}</div>
+          <p>Restoring your player identity...</p>
+        `);
+
+        connectSocket(()=>{
+          socket.emit('room:join',roomCode,result=>{
+            if(!result?.ok){
+              landing(roomError(result?.error));
+              return;
+            }
+
+            roomSnapshot=result.room;
+            isHost=result.room.hostId===uid;
+
+            if(result.room.state==='lobby'){
+              renderLobby();
+            }else{
+              requestGameResume();
+            }
+          });
+        });
+
+        return;
+      }catch(e){
+        console.warn('Could not restore returning player:',e);
+      }
+    }
+
+    // A genuinely new visitor still enters through the lobby.
     showJoinSetup(code);
     await joinRoom();
     return;
   }
 
-  // Renew the saved identity before attempting reconnection.
-  if (token && uid && playerName) {
-    try {
+  // Restore identity before reconnecting to a saved room.
+  if(token&&uid&&playerName){
+    try{
       await restoreIdentity();
-    } catch (e) {
-      console.warn('Could not restore saved identity:', e);
-
-      // Keep the saved player name so the player can create
-      // a replacement identity without manually clearing storage.
-      token = '';
-      uid = '';
+    }catch(e){
+      console.warn('Could not restore saved identity:',e);
+      token='';
+      uid='';
     }
   }
 
-  // Restore the player's previous room if no invitation link
-  // was supplied.
-  if (token && uid && playerName && savedRoom) {
-    roomCode = savedRoom.toUpperCase();
-    showingFinal = false;
+  if(token&&uid&&playerName&&savedRoom){
+    roomCode=savedRoom.toUpperCase();
+    showingFinal=false;
+    isVisitor=false;
 
     show(`
       <div class="big">🔄</div>
       <h1>Rejoining room</h1>
       <div class="code">${esc(roomCode)}</div>
       <p>Restoring your player identity...</p>
-      <div id="lobbyArea"><p>Connecting...</p></div>
-      <p id="toast"></p>
     `);
 
-    connectSocket(() => {
-      socket.emit('room:join', roomCode, result => {
-        if (!result?.ok) {
+    connectSocket(()=>{
+      socket.emit('room:join',roomCode,result=>{
+        if(!result?.ok){
           clearSavedRoom();
-          roomSnapshot = null;
-          roomCode = '';
+          roomSnapshot=null;
+          roomCode='';
           landing(roomError(result?.error));
           return;
         }
 
-        roomSnapshot = result.room;
-        isHost = result.room.hostId === uid;
+        roomSnapshot=result.room;
+        isHost=result.room.hostId===uid;
 
-        if (result.room.state === 'lobby') {
+        if(result.room.state==='lobby'){
           renderLobby();
-        } else {
+        }else{
           requestGameResume();
         }
       });
     });
-
-  } else {
+  }else{
     landing();
   }
 })();
