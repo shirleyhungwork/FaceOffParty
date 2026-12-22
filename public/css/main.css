@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
+
 :root{--bg:#f3efff;--fg:#1b1340;--card:#ffffffdf;--ac:#7c3aed;--ac2:#f43f5e;--ok:#16a34a;--muted:#766c91;color-scheme:light;box-sizing:border-box}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0a24;--fg:#f4f0ff;--card:#1d1640e8;--ac:#a78bfa;--ac2:#fb7185;--ok:#4ade80;--muted:#b8add1;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0e0a24;--fg:#f4f0ff;--card:#1d1640e8;--ac:#a78bfa;--ac2:#fb7185;--ok:#4ade80;--muted:#b8add1;color-scheme:dark}
@@ -156,4 +158,40 @@ display: none;
       scroll-margin-block: 10px;
     }
   }
-  
+
+/* Global Mario Party-inspired typography */
+h1,
+h2,
+h3,
+h4,
+button,
+button *,
+.big-button,
+.title,
+.game-title {
+  font-family: 'Fredoka', sans-serif !important;
+  font-weight: 700;
+}
+
+/* Make headings more playful */
+h1 {
+  letter-spacing: .3px;
+  font-weight: 700;
+}
+
+h2,
+h3,
+h4 {
+  letter-spacing: .2px;
+  font-weight: 600;
+}
+
+/* Give buttons a slightly more playful feel */
+button {
+  letter-spacing: .2px;
+  transition: transform .12s ease, filter .12s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(.97);
+}
