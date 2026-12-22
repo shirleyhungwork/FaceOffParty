@@ -99,8 +99,9 @@ async function createRoom(){
     connectSocket();
 
   }catch(e){
+    console.error('Create party failed:',e);
     if(btn)btn.disabled=false;
-    toast(e.message||'Could not create party.');
+    toast('Could not create party: '+(e.message||'Unknown error'));
   }
 }
 
