@@ -133,6 +133,7 @@ app.post('/api/rooms',auth,h(async(req:any,res:any)=>{
 	  total:0
 	});
   await pool.query('INSERT INTO rooms(code,host_id,mode,max_players) VALUES($1,$2,$3,$4)',[code,uid,mode,max]);
+  rooms.set(code,room);
   const url=`${PUBLIC_URL}/?room=${code}`;res.json({code,mode,maxPlayers:max,url,qr:await QRCode.toDataURL(url)});}));
 app.get('/api/rooms/:code',(req,res)=>{const r=rooms.get(req.params.code.toUpperCase());
   if(!r)return res.status(404).json({error:'not_found'});res.json({code:r.code,mode:r.mode,players:r.players.size,maxPlayers:r.max,state:r.state});});
