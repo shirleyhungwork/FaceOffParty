@@ -136,6 +136,7 @@ function spreadJellyStart(data){
       <p id="sjControlHint">Tilt your device or move your mouse.</p>
     </div>
   `);
+  document.body.classList.add('sj-active');
 
   sjRender({players:[]});
   sjStartControls();
@@ -198,12 +199,16 @@ async function sjEnableMotion(){
     }
 
     sjOrientationHandler=e=>{
-      if(e.gamma===null||e.beta===null)return;
-
-      sjSendTilt(
-        Math.max(-1,Math.min(1,e.gamma/30)),
-        Math.max(-1,Math.min(1,e.beta/30))
-      );
+        if(e.gamma===null||e.beta===null)return;
+        
+        const x=Math.max(-1,Math.min(1,e.gamma/30));
+        const y=Math.max(-1,Math.min(1,e.beta/30));
+        
+        if(sjPracticeActive){
+            sjPracticeSetTilt(x,y);
+        }else{
+            sjSendTilt(x,y);
+        }
     };
 
     window.addEventListener(
@@ -242,8 +247,136 @@ function sjStop(){
   sjInputTimer=null;
   sjOrientationHandler=null;
   sjPointerHandler=null;
+
+  document.body.classList.remove('sj-active');
 }
 
 function spreadJellyFinished(){
   sjStop();
+}
+
+
+let sjPracticeActive=false;
+let sjPracticeX=0;
+let sjPracticeY=0;
+let sjPracticeCanvas=null;
+let sjPracticePointer=null;
+
+function sjPracticeDraw(){
+  const canvas=$('#sjPracticeCanvas');
+  if(!canvas)return;
+
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width;
+  const h=canvas.height;
+
+  ctx.clearRect(0,0,w,h);
+
+  ctx.save();
+  ctx.translate(w/2,h/2);
+  ctx.rotate(sjPracticeX*.22);
+
+  // Pan
+  ctx.fillStyle='#34465f';
+  ctx.beginPath();
+  ctx.ellipse(0,0,145,105,0,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle='#dcecf8';
+  ctx.beginPath();
+  ctx.ellipse(0,-5,130,90,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Jelly moves opposite the tilt.
+  const x=-sjPracticeX*85;
+  const y=-sjPracticeY*48;
+
+  const scale=1+Math.min(
+    .45,
+    Math.hypot(sjPracticeX,sjPracticeY)*.2
+  );
+
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(scale,1/scale);
+
+  const jelly=ctx.createRadialGradient(
+    -15,-15,5,0,0,48
+  );
+  jelly.addColorStop(0,'#fff4b1');
+  jelly.addColorStop(.55,'#f5bd42');
+  jelly.addColorStop(1,'#d98623');
+
+  ctx.fillStyle=jelly;
+  ctx.beginPath();
+  ctx.ellipse(0,0,48,38,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Eyes
+  ctx.fillStyle='white';
+  ctx.beginPath();
+  ctx.arc(-13,-7,7,0,Math.PI*2);
+  ctx.arc(13,-7,7,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle='#263653';
+  ctx.beginPath();
+  ctx.arc(-13,-7,3,0,Math.PI*2);
+  ctx.arc(13,-7,3,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+  ctx.restore();
+}
+
+function sjPracticeSetTilt(x,y){
+  if(!sjPracticeActive)return;
+
+  sjPracticeX=Math.max(-1,Math.min(1,x));
+  sjPracticeY=Math.max(-1,Math.min(1,y));
+
+  sjPracticeDraw();
+}
+
+function sjPracticeStart(){
+  document.body.classList.add('sj-active');
+  sjPracticeActive=true;
+  sjPracticeCanvas=$('#sjPracticeCanvas');
+
+  if(!sjPracticeCanvas)return;
+
+  sjPracticePointer=e=>{
+    const rect=sjPracticeCanvas.getBoundingClientRect();
+
+    sjPracticeSetTilt(
+      ((e.clientX-rect.left)/rect.width-.5)*2,
+      ((e.clientY-rect.top)/rect.height-.5)*2
+    );
+  };
+
+  sjPracticeCanvas.addEventListener(
+    'pointermove',
+    sjPracticePointer
+  );
+
+  sjPracticeCanvas.addEventListener('pointerdown',e=>{
+    sjPracticeCanvas.setPointerCapture(e.pointerId);
+    sjPracticePointer(e);
+  });
+
+  sjPracticeDraw();
+}
+
+function sjPracticeStop(){
+  sjPracticeActive=false;
+
+  if(sjPracticeCanvas&&sjPracticePointer){
+    sjPracticeCanvas.removeEventListener(
+      'pointermove',
+      sjPracticePointer
+    );
+  }
+
+  sjPracticeCanvas=null;
+  sjPracticePointer=null;
 }

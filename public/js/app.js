@@ -294,6 +294,10 @@ function connectSocket(onConnected){
 
     gameLocked=true;
 
+    if(currentGame==='spreadjelly'){
+      sjPracticeStop();
+    }
+
     // Remove the instruction/demo screen immediately.
     show(`
       <div class="big">${GAME_ICONS[currentGame]||'🎮'}</div>
@@ -1804,20 +1808,18 @@ function gameIntro(data){
       </div>`
     },
     spreadjelly:{
-      instruction:'Melt and spread your jelly around the pan! On a laptop, move your mouse to tilt the pan. On a phone, enable motion controls and tilt your device. Spread it as widely and evenly as possible before time runs out!',
+      instruction:'Practice first! Move your mouse or tilt your phone to roll your jelly around the pan. When you are comfortable, press I’m Ready!',
       visual:`
-        <div class="sj-demo">
-          <div class="sj-demo-pan">
-            <div class="sj-demo-jelly">
-              <span>● ●</span>
-            </div>
-          </div>
-          <div class="sj-demo-arrows">↖ ↑ ↗<br>← PAN →<br>↙ ↓ ↘</div>
+        <div class="sj-practice">
+          <canvas id="sjPracticeCanvas" width="520" height="300"></canvas>
+          <p class="sj-practice-hint" id="sjPracticeHint">
+            Move your mouse over the pan to practise.
+          </p>
+          <button type="button" class="secondary"
+            onclick="sjEnableMotion()">
+            Enable Phone Tilt
+          </button>
         </div>
-        <button type="button" onclick="sjEnableMotion()">
-          Enable Phone Tilt
-        </button>
-        <p id="sjControlHint">Laptop: move your mouse. Phone: enable tilt.</p>
       `
     }
   };
@@ -1968,6 +1970,10 @@ function gameIntro(data){
       </button>
     </div>
   `);
+
+  if(currentGame==='spreadjelly'){
+    sjPracticeStart();
+  }
 
   if(currentGame==='tab7'){
     tab7DemoNumber=6;
