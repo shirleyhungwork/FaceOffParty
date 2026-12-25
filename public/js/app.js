@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast: 'Balloon Blast'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast: '🎈'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast: 'Balloon Blast',spreadjelly:'Spread Jelly'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast: '🎈',spreadjelly:'🍮'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -331,6 +331,10 @@ function connectSocket(onConnected){
   socket.on('balloonblast:guess-result',balloonBlastGuessResult);
   socket.on('balloonblast:pop',balloonBlastPop);
   socket.on('balloonblast:error',balloonBlastError);
+
+  socket.on('spreadjelly:start',spreadJellyStart);
+  socket.on('spreadjelly:update',spreadJellyUpdate);
+  socket.on('spreadjelly:finished',spreadJellyFinished);
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
@@ -1798,6 +1802,23 @@ function gameIntro(data){
         <div class="demo-balloon-guess">Guess: 42</div>
         <div class="demo-balloon-pop">💥</div>
       </div>`
+    },
+    spreadjelly:{
+      instruction:'Melt and spread your jelly around the pan! On a laptop, move your mouse to tilt the pan. On a phone, enable motion controls and tilt your device. Spread it as widely and evenly as possible before time runs out!',
+      visual:`
+        <div class="sj-demo">
+          <div class="sj-demo-pan">
+            <div class="sj-demo-jelly">
+              <span>● ●</span>
+            </div>
+          </div>
+          <div class="sj-demo-arrows">↖ ↑ ↗<br>← PAN →<br>↙ ↓ ↘</div>
+        </div>
+        <button type="button" onclick="sjEnableMotion()">
+          Enable Phone Tilt
+        </button>
+        <p id="sjControlHint">Laptop: move your mouse. Phone: enable tilt.</p>
+      `
     }
   };
 
@@ -2028,6 +2049,9 @@ function gameCountdown(data){
 function gameResult(data){
   clearInterval(tab7ClockTimer);
   clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
+  if(data?.game==='spreadjelly'){
+    sjStop();
+  }
   const rows=data?.results||[];
   const totals=data?.totals||[];
   const game=data?.game;

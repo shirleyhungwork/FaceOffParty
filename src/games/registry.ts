@@ -1,7 +1,6 @@
 
 /**
  * Central list of games included in a FaceOffParty session.
- * Add new games here only after their server and client modules are ready.
  */
 
 export const GAME_ORDER = [
@@ -11,6 +10,7 @@ export const GAME_ORDER = [
   'tab7',
   'fakeartist',
   'balloonblast',
+  'spreadjelly',
 ] as const;
 
 export type GameId = (typeof GAME_ORDER)[number];
@@ -22,6 +22,7 @@ export const GAME_INFO: Record<GameId, { name: string; icon: string }> = {
   tab7: { name: 'Tab 7', icon: '👏' },
   fakeartist: { name: 'Fake Artist', icon: '🎨' },
   balloonblast: { name: 'Balloon Blast', icon: '🎈' },
+  spreadjelly: { name: 'Spread Jelly', icon: '🍮' },
 };
 
 export const GAME_MIN_PLAYERS: Record<GameId, number> = {
@@ -31,4 +32,5 @@ export const GAME_MIN_PLAYERS: Record<GameId, number> = {
   tab7: 2,
   fakeartist: 3,
   balloonblast: 2,
+  spreadjelly: 2,
 };
