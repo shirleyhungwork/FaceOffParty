@@ -1,635 +1,652 @@
 
 /* Spread Jelly: full-screen game layout */
 body.sj-active {
-    overflow: hidden !important;
-    height: 100%;
-    min-height: 0;
-    padding: 0 !important;
-  }
-  
-  body.sj-active #ui {
-    width: 100vw;
-    max-width: none;
-    height: 100dvh;
-    max-height: 100dvh;
-    overflow: hidden;
-    border-radius: 0;
-    padding: 10px 14px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-  
-  .sj-game {
-    width: 100%;
-    height: 100%;
-    max-width: 760px;
-    max-height: 100%;
-    margin: 0 auto;
-    padding: 4px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    text-align: center;
-    overflow: hidden;
-  }
-  
-  .sj-game h1 {
-    margin: 0;
-    font-size: clamp(1.5rem, 4vw, 2.2rem);
-  }
-  
-  .sj-game p {
-    margin: 2px;
-  }
-  
-  .sj-hud {
-    width: min(100%, 500px);
-    display: flex;
-    justify-content: space-between;
-    margin: 4px auto;
-    color: #263653;
-    font-size: clamp(16px, 3vw, 20px);
-  }
-  
-  #sjCanvas {
-    display: block;
-    width: min(100%, 600px);
-    max-height: min(62dvh, 440px);
-    height: auto;
-    aspect-ratio: 600 / 440;
-    margin: 4px auto;
-    border-radius: 24px;
-    background: radial-gradient(circle at 50% 45%, #e4f8ff, #b6d8ef);
-    box-shadow: 0 12px 28px rgba(40,70,110,.16);
-    touch-action: none;
-    cursor: crosshair;
-  }
-  
-  .sj-practice {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-  }
-  
-  #sjPracticeCanvas {
-    width: min(100%, 520px);
-    height: auto;
-    border-radius: 22px;
-    background: radial-gradient(circle at 50% 45%, #e4f8ff, #b6d8ef);
-    touch-action: none;
-    cursor: crosshair;
-  }
-  
-  .sj-practice-hint {
-    font-weight: 600;
-  }
-  
-  @media (max-height: 650px) {
-    .sj-game h1 {
-      font-size: 1.4rem;
-    }
-  
-    #sjCanvas {
-      max-height: 54dvh;
-    }
-  
-    body.sj-active #ui {
-      padding: 4px 10px;
-    }
-  }
-  
-/* Fix: Spread Jelly canvases must receive mouse and touch input */
-#sjPracticeCanvas,
+overflow: hidden !important;
+height: 100%;
+min-height: 0;
+padding: 0 !important;
+}
+
+body.sj-active #ui {
+width: 100vw;
+max-width: none;
+height: 100dvh;
+max-height: 100dvh;
+overflow: hidden;
+border-radius: 0;
+padding: 10px 14px;
+display: flex;
+flex-direction: column;
+justify-content: center;
+}
+
+.sj-game {
+width: 100%;
+height: 100%;
+max-width: 760px;
+max-height: 100%;
+margin: 0 auto;
+padding: 4px;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+gap: 5px;
+text-align: center;
+overflow: hidden;
+}
+
+.sj-game h1 {
+margin: 0;
+font-size: clamp(1.5rem, 4vw, 2.2rem);
+}
+
+.sj-game p {
+margin: 2px;
+}
+
+.sj-hud {
+width: min(100%, 500px);
+display: flex;
+justify-content: space-between;
+margin: 4px auto;
+color: #263653;
+font-size: clamp(16px, 3vw, 20px);
+}
+
 #sjCanvas {
-  position: relative !important;
-  inset: auto !important;
-  display: block !important;
-  z-index: 2 !important;
-  pointer-events: auto !important;
-  flex: 0 0 auto;
+display: block;
+width: min(100%, 600px);
+max-height: min(62dvh, 440px);
+height: auto;
+aspect-ratio: 600 / 440;
+margin: 4px auto;
+border-radius: 24px;
+background: radial-gradient(circle at 50% 45%, #e4f8ff, #b6d8ef);
+box-shadow: 0 12px 28px rgba(40,70,110,.16);
+touch-action: none;
+cursor: crosshair;
+}
+
+.sj-practice {
+width: 100%;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 5px;
 }
 
 #sjPracticeCanvas {
-  width: min(100%, 520px) !important;
-  height: auto !important;
-  margin: 0 auto;
-  touch-action: none;
-  cursor: grab;
+width: min(100%, 520px);
+height: auto;
+border-radius: 22px;
+background: radial-gradient(circle at 50% 45%, #e4f8ff, #b6d8ef);
+touch-action: none;
+cursor: crosshair;
 }
 
-#sjPracticeCanvas:active {
-  cursor: grabbing;
+.sj-practice-hint {
+font-weight: 600;
+}
+
+@media (max-height: 650px) {
+.sj-game h1 {
+    font-size: 1.4rem;
 }
 
 #sjCanvas {
-  width: min(100%, 600px) !important;
-  height: auto !important;
-  touch-action: none;
-  cursor: grab;
+    max-height: 54dvh;
+}
+
+body.sj-active #ui {
+    padding: 4px 10px;
+}
+}
+
+/* Fix: Spread Jelly canvases must receive mouse and touch input */
+#sjPracticeCanvas,
+#sjCanvas {
+position: relative !important;
+inset: auto !important;
+display: block !important;
+z-index: 2 !important;
+pointer-events: auto !important;
+flex: 0 0 auto;
+}
+
+#sjPracticeCanvas {
+width: min(100%, 520px) !important;
+height: auto !important;
+margin: 0 auto;
+touch-action: none;
+cursor: grab;
+}
+
+#sjPracticeCanvas:active {
+cursor: grabbing;
+}
+
+#sjCanvas {
+width: min(100%, 600px) !important;
+height: auto !important;
+touch-action: none;
+cursor: grab;
 }
 
 
 /* Spread Jelly practice screen: mobile layout */
 #ui.sj-practice-screen {
-    width: min(96vw, 560px);
-    height: 100dvh;
-    max-height: 100dvh;
-    overflow-y: auto;
-    display: block;
-    padding: 10px 12px;
-    padding-bottom: max(14px, env(safe-area-inset-bottom));
-    border-radius: 20px;
+width: min(96vw, 560px);
+height: 100dvh;
+max-height: 100dvh;
+overflow-y: auto;
+display: block;
+padding: 10px 12px;
+padding-bottom: max(14px, env(safe-area-inset-bottom));
+border-radius: 20px;
 }
 
 #ui.sj-practice-screen .demo-card {
-    margin: 4px auto;
-    padding: 12px;
+margin: 4px auto;
+padding: 12px;
 }
 
 #ui.sj-practice-screen .demo-scene {
-    min-height: 0;
+min-height: 0;
 }
 
 #ui.sj-practice-screen .sj-practice {
-    gap: 3px;
+gap: 3px;
 }
 
 #ui.sj-practice-screen #sjPracticeCanvas {
-    width: min(100%, 420px);
-    max-height: 27dvh;
-    object-fit: contain;
+width: min(100%, 420px);
+max-height: 27dvh;
+object-fit: contain;
 }
 
 #ui.sj-practice-screen .sj-practice-hint {
-    margin: 3px;
-    font-size: 13px;
+margin: 3px;
+font-size: 13px;
 }
 
 #ui.sj-practice-screen #gameReadyStatus {
-    margin: 5px 0; 
+margin: 5px 0; 
 }
 
 #ui.sj-practice-screen #gameReadyBtn {
-    position: sticky;
-    bottom: 5px;
-    z-index: 10;
-    width: min(100%, 320px);
-    margin: 8px auto;
-    box-shadow: 0 5px 14px rgba(30,50,80,.25);
+position: sticky;
+bottom: 5px;
+z-index: 10;
+width: min(100%, 320px);
+margin: 8px auto;
+box-shadow: 0 5px 14px rgba(30,50,80,.25);
 }
 
 @media (max-height: 650px) {
-    #ui.sj-practice-screen {
-        padding: 6px 10px;
+#ui.sj-practice-screen {
+    padding: 6px 10px;
 }
 
 #ui.sj-practice-screen #sjPracticeCanvas {
-    max-height: 22dvh;
+max-height: 22dvh;
 }
 
 #ui.sj-practice-screen .demo-card {
-    padding: 8px;
+padding: 8px;
 }
 }
 
 
 /* Jelly coverage progress */
 .sj-coverage-track {
-    width: min(90%, 460px);
-    height: 14px;
-    margin: 2px auto 8px;
-    overflow: hidden;
-    border-radius: 20px;
-    background: #d5e1ee;
-    border: 2px solid rgba(40,60,90,.18);
-    box-shadow: inset 0 2px 4px rgba(20,40,70,.15);
+width: min(90%, 460px);
+height: 14px;
+margin: 2px auto 8px;
+overflow: hidden;
+border-radius: 20px;
+background: #d5e1ee;
+border: 2px solid rgba(40,60,90,.18);
+box-shadow: inset 0 2px 4px rgba(20,40,70,.15);
 }
-  
+
 .sj-coverage-fill {
-    width: 0%;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(
-      90deg,
-      #54dfbd,
-      #36a9ed,
-      #9b70ed
-    );
-    box-shadow: 0 0 10px rgba(80,190,230,.5);
-    transition: width .18s ease-out;
+width: 0%;
+height: 100%;
+border-radius: inherit;
+background: linear-gradient(
+    90deg,
+    #54dfbd,
+    #36a9ed,
+    #9b70ed
+);
+box-shadow: 0 0 10px rgba(80,190,230,.5);
+transition: width .18s ease-out;
 }  
 
 
 /* =========================================
-   SPREAD JELLY — COMPACT MOBILE READY SCREEN
+SPREAD JELLY — COMPACT MOBILE READY SCREEN
 ========================================= */
 
 @media (max-width: 700px) {
-    body.sj-active {
-      height: 100dvh !important;
-      min-height: 100dvh !important;
-      overflow: hidden !important;
-      padding: 0 !important;
-      align-items: center !important;
-    }
-  
-    #ui.sj-practice-screen {
-      position: fixed !important;
-      top: 0 !important;
-      left: 2vw !important;
-      width: 96vw !important;
-      height: 100dvh !important;
-      max-height: 100dvh !important;
-      margin: 0 !important;
-      padding: 7px 12px 78px !important;
-      overflow: hidden !important;
-      border-radius: 18px !important;
-      display: block !important;
-    }
-  
-    /* Remove oversized game icon */
-    #ui.sj-practice-screen > .big {
-      display: none !important;
-    }
-  
-    /* Compact game title */
-    #ui.sj-practice-screen > h1 {
-      font-size: 23px !important;
-      margin: 2px 0 5px !important;
-    }
-  
-    /* Compact How to Play card */
-    #ui.sj-practice-screen .demo-card {
-      width: 100% !important;
-      max-width: none !important;
-      margin: 3px auto !important;
-      padding: 8px 10px !important;
-      border-radius: 16px !important;
-    }
-  
-    #ui.sj-practice-screen .demo-card h2 {
-      font-size: 17px !important;
-      margin: 0 0 4px !important;
-    }
-  
-    /* Remove the large minimum demo height */
-    #ui.sj-practice-screen .demo-scene {
-      min-height: 0 !important;
-      height: auto !important;
-      padding: 0 !important;
-      margin: 0 !important;
-    }
-  
-    #ui.sj-practice-screen .sj-practice {
-      gap: 2px !important;
-    }
-  
-    /* Smaller practice pan */
-    #ui.sj-practice-screen #sjPracticeCanvas {
-      display: block !important;
-      width: auto !important;
-      height: auto !important;
-      max-width: 100% !important;
-      max-height: 19dvh !important;
-      margin: 0 auto !important;
-    }
-  
-    #ui.sj-practice-screen .sj-practice-hint {
-      font-size: 11px !important;
-      margin: 2px 0 !important;
-    }
-  
-    #ui.sj-practice-screen .sj-practice button {
-      padding: 6px 12px !important;
-      font-size: 12px !important;
-      margin: 2px !important;
-    }
-  
-    /* Shorten the instruction text */
-    #ui.sj-practice-screen .demo-card > p {
-      font-size: 12px !important;
-      line-height: 1.2 !important;
-      margin: 5px 0 !important;
-    }
-  
-    /* Compact player readiness list */
-    #ui.sj-practice-screen .demo-ready-list {
-      margin: 4px auto !important;
-    }
-  
-    #ui.sj-practice-screen .demo-ready-player {
-      padding: 3px 6px !important;
-      font-size: 12px !important;
-    }
-  
-    #ui.sj-practice-screen .jelly-avatar {
-      width: 32px !important;
-      height: 29px !important;
-    }
-  
-    #ui.sj-practice-screen #gameReadyStatus {
-      margin: 3px 0 !important;
-    }
-  
-    /* Keep Ready visible at the bottom of the phone */
-    #ui.sj-practice-screen #gameReadyBtn {
-      position: fixed !important;
-      left: 50% !important;
-      bottom: max(12px, env(safe-area-inset-bottom)) !important;
-      transform: translateX(-50%) !important;
-      z-index: 1000 !important;
-      width: min(85vw, 320px) !important;
-      min-height: 48px !important;
-      margin: 0 !important;
-      font-size: 17px !important;
-    }
-  
-    #ui.sj-practice-screen #gameReadyBtn:active:not(:disabled) {
-      transform: translateX(-50%) scale(.97) !important;
-    }
+body.sj-active {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    align-items: center !important;
 }
-  
-  /* Short phone screens */
+
+#ui.sj-practice-screen {
+    position: fixed !important;
+    top: 0 !important;
+    left: 2vw !important;
+    width: 96vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    padding: 7px 12px 78px !important;
+    overflow: hidden !important;
+    border-radius: 18px !important;
+    display: block !important;
+}
+
+/* Remove oversized game icon */
+#ui.sj-practice-screen > .big {
+    display: none !important;
+}
+
+/* Compact game title */
+#ui.sj-practice-screen > h1 {
+    font-size: 23px !important;
+    margin: 2px 0 5px !important;
+}
+
+/* Compact How to Play card */
+#ui.sj-practice-screen .demo-card {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 3px auto !important;
+    padding: 8px 10px !important;
+    border-radius: 16px !important;
+}
+
+#ui.sj-practice-screen .demo-card h2 {
+    font-size: 17px !important;
+    margin: 0 0 4px !important;
+}
+
+/* Remove the large minimum demo height */
+#ui.sj-practice-screen .demo-scene {
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+#ui.sj-practice-screen .sj-practice {
+    gap: 2px !important;
+}
+
+/* Smaller practice pan */
+#ui.sj-practice-screen #sjPracticeCanvas {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 19dvh !important;
+    margin: 0 auto !important;
+}
+
+#ui.sj-practice-screen .sj-practice-hint {
+    font-size: 11px !important;
+    margin: 2px 0 !important;
+}
+
+#ui.sj-practice-screen .sj-practice button {
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+    margin: 2px !important;
+}
+
+/* Shorten the instruction text */
+#ui.sj-practice-screen .demo-card > p {
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+    margin: 5px 0 !important;
+}
+
+/* Compact player readiness list */
+#ui.sj-practice-screen .demo-ready-list {
+    margin: 4px auto !important;
+}
+
+#ui.sj-practice-screen .demo-ready-player {
+    padding: 3px 6px !important;
+    font-size: 12px !important;
+}
+
+#ui.sj-practice-screen .jelly-avatar {
+    width: 32px !important;
+    height: 29px !important;
+}
+
+#ui.sj-practice-screen #gameReadyStatus {
+    margin: 3px 0 !important;
+}
+
+/* Keep Ready visible at the bottom of the phone */
+#ui.sj-practice-screen #gameReadyBtn {
+    position: fixed !important;
+    left: 50% !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    transform: translateX(-50%) !important;
+    z-index: 1000 !important;
+    width: min(85vw, 320px) !important;
+    min-height: 48px !important;
+    margin: 0 !important;
+    font-size: 17px !important;
+}
+
+#ui.sj-practice-screen #gameReadyBtn:active:not(:disabled) {
+    transform: translateX(-50%) scale(.97) !important;
+}
+}
+
+/* Short phone screens */
 @media (max-width: 700px) and (max-height: 650px) {
-    #ui.sj-practice-screen {
-      padding-top: 3px !important;
-    }
-  
-    #ui.sj-practice-screen #sjPracticeCanvas {
-      max-height: 15dvh !important;
-    }
-  
-    #ui.sj-practice-screen .demo-card {
-      padding: 5px 8px !important;
-    }
-  
-    #ui.sj-practice-screen .demo-card > p {
-      font-size: 11px !important;
-    }
+#ui.sj-practice-screen {
+    padding-top: 3px !important;
+}
+
+#ui.sj-practice-screen #sjPracticeCanvas {
+    max-height: 15dvh !important;
+}
+
+#ui.sj-practice-screen .demo-card {
+    padding: 5px 8px !important;
+}
+
+#ui.sj-practice-screen .demo-card > p {
+    font-size: 11px !important;
+}
 }
 
 
 
 /* FINAL FIX: Always keep Spread Jelly Ready button visible */
 #ui.sj-practice-screen {
-    box-sizing: border-box !important;
-    padding-bottom: 100px !important;
-    overflow-x: hidden !important;
-  }
-  
-  #ui.sj-practice-screen #gameReadyBtn {
-    display: block !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-  
-    position: fixed !important;
-    left: 50% !important;
-    bottom: max(18px, env(safe-area-inset-bottom)) !important;
-  
-    transform: translateX(-50%) !important;
-  
-    width: min(86vw, 320px) !important;
-    min-height: 52px !important;
-  
-    margin: 0 !important;
-    z-index: 99999 !important;
-  
-    font-size: 17px !important;
-    box-shadow: 0 6px 18px rgba(30,50,80,.28) !important;
-  }
-  
-  /* Preserve centering while pressing */
-  #ui.sj-practice-screen #gameReadyBtn:active {
-    transform: translateX(-50%) scale(.97) !important;
-  }
-  
-  /* Ensure the player list doesn't cover the button */
-  #ui.sj-practice-screen #gameReadyStatus {
-    position: relative;
-    z-index: 1;
+box-sizing: border-box !important;
+padding-bottom: 100px !important;
+overflow-x: hidden !important;
+}
+
+#ui.sj-practice-screen #gameReadyBtn {
+display: block !important;
+visibility: visible !important;
+opacity: 1 !important;
+
+position: fixed !important;
+left: 50% !important;
+bottom: max(18px, env(safe-area-inset-bottom)) !important;
+
+transform: translateX(-50%) !important;
+
+width: min(86vw, 320px) !important;
+min-height: 52px !important;
+
+margin: 0 !important;
+z-index: 99999 !important;
+
+font-size: 17px !important;
+box-shadow: 0 6px 18px rgba(30,50,80,.28) !important;
+}
+
+/* Preserve centering while pressing */
+#ui.sj-practice-screen #gameReadyBtn:active {
+transform: translateX(-50%) scale(.97) !important;
+}
+
+/* Ensure the player list doesn't cover the button */
+#ui.sj-practice-screen #gameReadyStatus {
+position: relative;
+z-index: 1;
 }
 
 
 
 /* Spread Jelly: dedicated Ready button area */
 #ui.sj-practice-screen {
-    box-sizing: border-box !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
-    overflow: hidden !important;
-  
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-  
-    padding: 8px 12px max(12px, env(safe-area-inset-bottom)) !important;
+box-sizing: border-box !important;
+height: 100dvh !important;
+max-height: 100dvh !important;
+overflow: hidden !important;
+
+display: flex !important;
+flex-direction: column !important;
+align-items: stretch !important;
+
+padding: 8px 12px max(12px, env(safe-area-inset-bottom)) !important;
 }
-  
+
 /* How to Play card stays above the Ready button */
 #ui.sj-practice-screen .demo-card {
-    flex: 0 1 auto !important;
-    width: 100% !important;
-    max-height: 82dvh !important;
-    overflow-y: auto !important;
-    margin: 4px auto !important;
+flex: 0 1 auto !important;
+width: 100% !important;
+max-height: 82dvh !important;
+overflow-y: auto !important;
+margin: 4px auto !important;
 }
-  
+
 /* Ready is now a sibling of the card, not inside it */
 #ui.sj-practice-screen > #gameReadyBtn {
-    position: relative !important;
-    left: auto !important;
-    bottom: auto !important;
-    transform: none !important;
-  
-    display: block !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-  
-    flex: 0 0 auto !important;
-    width: min(86%, 320px) !important;
-    min-height: 52px !important;
-  
-    margin: auto auto 8px !important;
-    z-index: 100 !important;
+position: relative !important;
+left: auto !important;
+bottom: auto !important;
+transform: none !important;
+
+display: block !important;
+visibility: visible !important;
+opacity: 1 !important;
+
+flex: 0 0 auto !important;
+width: min(86%, 320px) !important;
+min-height: 52px !important;
+
+margin: auto auto 8px !important;
+z-index: 100 !important;
 }
-  
+
 /* Keep button readable and tappable */
 #ui.sj-practice-screen > #gameReadyBtn:disabled {
-    opacity: .65 !important;
+opacity: .65 !important;
 }
 
 
 /* Spread Jelly: use the full mobile screen vertically */
 @media (max-width: 700px) {
 
-    #ui.sj-practice-screen {
-      height: 100svh !important;
-      height: 100dvh !important;
-      max-height: 100dvh !important;
-      box-sizing: border-box !important;
-  
-      display: flex !important;
-      flex-direction: column !important;
-      align-items: stretch !important;
-  
-      padding: 12px 12px max(14px, env(safe-area-inset-bottom)) !important;
-      gap: 8px !important;
-    }
-  
-    /* Keep the title at the top */
-    #ui.sj-practice-screen > h1 {
-      flex: 0 0 auto !important;
-      margin: 5px 0 8px !important;
-      font-size: clamp(24px, 6vw, 32px) !important;
-    }
-  
-    /* Let How to Play fill the remaining vertical space */
-    #ui.sj-practice-screen .demo-card {
-      flex: 1 1 0 !important;
-      min-height: 0 !important;
-      max-height: none !important;
-      width: 100% !important;
-  
-      display: flex !important;
-      flex-direction: column !important;
-      justify-content: space-evenly !important;
-  
-      overflow-y: auto !important;
-      margin: 0 auto !important;
-      padding: 14px 12px !important;
-      box-sizing: border-box !important;
-    }
-  
-    #ui.sj-practice-screen .demo-card h2 {
-      font-size: clamp(19px, 5vw, 25px) !important;
-      margin: 4px 0 8px !important;
-    }
-  
-    /* Give the practice pan more vertical room */
-    #ui.sj-practice-screen .demo-scene {
-      flex: 1 1 auto !important;
-      min-height: 190px !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-    }
-  
-    #ui.sj-practice-screen #sjPracticeCanvas {
-      width: min(100%, 480px) !important;
-      max-height: 32dvh !important;
-      height: auto !important;
-      object-fit: contain !important;
-    }
-  
-    #ui.sj-practice-screen .sj-practice {
-      width: 100% !important;
-      gap: 8px !important;
-    }
-  
-    #ui.sj-practice-screen .sj-practice-hint {
-      font-size: 14px !important;
-      margin: 5px 0 !important;
-    }
-  
-    #ui.sj-practice-screen .demo-card > p {
-      font-size: clamp(13px, 3.5vw, 16px) !important;
-      line-height: 1.4 !important;
-      margin: 8px 0 !important;
-    }
-  
-    /* Give the player list comfortable spacing */
-    #ui.sj-practice-screen #gameReadyStatus {
-      flex: 0 0 auto !important;
-      margin: 8px 0 !important;
-    }
-  
-    /* Keep Ready at the bottom */
-    #ui.sj-practice-screen > #gameReadyBtn {
-      flex: 0 0 auto !important;
-      margin: 4px auto 8px !important;
-      min-height: 58px !important;
-      width: min(86%, 360px) !important;
-    }
-  }
+#ui.sj-practice-screen {
+    height: 100svh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    box-sizing: border-box !important;
+
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+
+    padding: 12px 12px max(14px, env(safe-area-inset-bottom)) !important;
+    gap: 8px !important;
+}
+
+/* Keep the title at the top */
+#ui.sj-practice-screen > h1 {
+    flex: 0 0 auto !important;
+    margin: 5px 0 8px !important;
+    font-size: clamp(24px, 6vw, 32px) !important;
+}
+
+/* Let How to Play fill the remaining vertical space */
+#ui.sj-practice-screen .demo-card {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: 100% !important;
+
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-evenly !important;
+
+    overflow-y: auto !important;
+    margin: 0 auto !important;
+    padding: 14px 12px !important;
+    box-sizing: border-box !important;
+}
+
+#ui.sj-practice-screen .demo-card h2 {
+    font-size: clamp(19px, 5vw, 25px) !important;
+    margin: 4px 0 8px !important;
+}
+
+/* Give the practice pan more vertical room */
+#ui.sj-practice-screen .demo-scene {
+    flex: 1 1 auto !important;
+    min-height: 190px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+#ui.sj-practice-screen #sjPracticeCanvas {
+    width: min(100%, 480px) !important;
+    max-height: 32dvh !important;
+    height: auto !important;
+    object-fit: contain !important;
+}
+
+#ui.sj-practice-screen .sj-practice {
+    width: 100% !important;
+    gap: 8px !important;
+}
+
+#ui.sj-practice-screen .sj-practice-hint {
+    font-size: 14px !important;
+    margin: 5px 0 !important;
+}
+
+#ui.sj-practice-screen .demo-card > p {
+    font-size: clamp(13px, 3.5vw, 16px) !important;
+    line-height: 1.4 !important;
+    margin: 8px 0 !important;
+}
+
+/* Give the player list comfortable spacing */
+#ui.sj-practice-screen #gameReadyStatus {
+    flex: 0 0 auto !important;
+    margin: 8px 0 !important;
+}
+
+/* Keep Ready at the bottom */
+#ui.sj-practice-screen > #gameReadyBtn {
+    flex: 0 0 auto !important;
+    margin: 4px auto 8px !important;
+    min-height: 58px !important;
+    width: min(86%, 360px) !important;
+}
+}
 
 
 /* Spread Jelly: polished gameplay presentation */
 .sj-game {
-    gap: 8px;
-  }
-  
-  #sjCanvas {
-    border: 5px solid rgba(255,255,255,.7);
-    box-shadow:
-      0 15px 30px rgba(30,50,80,.18),
-      inset 0 2px 12px rgba(255,255,255,.3);
-  }
-  
-  .sj-coverage-track {
-    height: 17px;
-    border: 2px solid #a9bfd3;
-    background: linear-gradient(#dceaf5,#bdcfdf);
-    box-shadow:
-      inset 0 3px 5px rgba(20,40,70,.18),
-      0 2px 4px rgba(20,40,70,.08);
-  }
-  
-  .sj-coverage-fill {
-    background: linear-gradient(
-      90deg,
-      #70edc4 0%,
-      #45c8e8 48%,
-      #9270ed 100%
-    );
-    box-shadow:
-      0 0 9px rgba(80,190,230,.6),
-      inset 0 2px 3px rgba(255,255,255,.5);
-  }
+gap: 8px;
+}
+
+#sjCanvas {
+border: 5px solid rgba(255,255,255,.7);
+box-shadow:
+    0 15px 30px rgba(30,50,80,.18),
+    inset 0 2px 12px rgba(255,255,255,.3);
+}
+
+.sj-coverage-track {
+height: 17px;
+border: 2px solid #a9bfd3;
+background: linear-gradient(#dceaf5,#bdcfdf);
+box-shadow:
+    inset 0 3px 5px rgba(20,40,70,.18),
+    0 2px 4px rgba(20,40,70,.08);
+}
+
+.sj-coverage-fill {
+background: linear-gradient(
+    90deg,
+    #70edc4 0%,
+    #45c8e8 48%,
+    #9270ed 100%
+);
+box-shadow:
+    0 0 9px rgba(80,190,230,.6),
+    inset 0 2px 3px rgba(255,255,255,.5);
+}
 
 
 /* Spread Jelly — Three.js gameplay stage */
 #sjCanvas.sj-stage {
-    position: relative !important;
-    display: block !important;
-    width: min(100%, 760px) !important;
-    aspect-ratio: 600 / 440;
-    height: auto !important;
-    max-height: min(65dvh, 560px);
-    overflow: hidden;
-    margin: 5px auto;
-    border-radius: 26px;
-    background: linear-gradient(145deg,#dff5ff,#a9d4ed);
-    box-shadow:
-      0 18px 36px rgba(30,55,85,.2),
-      inset 0 2px 8px rgba(255,255,255,.65);
-    touch-action: none;
-    cursor: grab;
-  }
-  
-  #sjCanvas.sj-stage:active {
-    cursor: grabbing;
-  }
-  
-  #sjCanvas.sj-stage canvas.sj-webgl {
-    position: absolute !important;
-    inset: 0 !important;
-    display: block !important;
+position: relative !important;
+display: block !important;
+width: min(100%, 760px) !important;
+aspect-ratio: 600 / 440;
+height: auto !important;
+max-height: min(65dvh, 560px);
+overflow: hidden;
+margin: 5px auto;
+border-radius: 26px;
+background: linear-gradient(145deg,#dff5ff,#a9d4ed);
+box-shadow:
+    0 18px 36px rgba(30,55,85,.2),
+    inset 0 2px 8px rgba(255,255,255,.65);
+touch-action: none;
+cursor: grab;
+}
+
+#sjCanvas.sj-stage:active {
+cursor: grabbing;
+}
+
+#sjCanvas.sj-stage canvas.sj-webgl {
+position: absolute !important;
+inset: 0 !important;
+display: block !important;
+width: 100% !important;
+height: 100% !important;
+pointer-events: auto !important;
+touch-action: none !important;
+}
+
+@media (max-width:700px) {
+#sjCanvas.sj-stage {
     width: 100% !important;
-    height: 100% !important;
-    pointer-events: auto !important;
-    touch-action: none !important;
-  }
-  
-  @media (max-width:700px) {
-    #sjCanvas.sj-stage {
-      width: 100% !important;
-      max-height: 62dvh;
-      border-radius: 20px;
-    }
-  }
-  
+    max-height: 62dvh;
+    border-radius: 20px;
+}
+}
+
+/* Spread Jelly: reliable mouse and mobile input */
+#sjCanvas.sj-stage {
+position: relative;
+pointer-events: auto;
+touch-action: none;
+cursor: crosshair;
+user-select: none;
+-webkit-user-select: none;
+}
+
+#sjCanvas .sj-webgl {
+display: block;
+width: 100%;
+height: 100%;
+pointer-events: auto;
+touch-action: none;
+}

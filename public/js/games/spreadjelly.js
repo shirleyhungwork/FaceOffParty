@@ -49,56 +49,89 @@ function sjAnimate(){
 
 
 function spreadJellyStart(data){
-  sjStop();
-  gameLocked=false;
-
-  sjVisual={x:null,y:null,vx:0,vy:0,lastFrame:0};
-
-  sjState={
-    ...data,
-    remainingMs:data.remainingMs??data.durationMs??30000,
-    players:(data.players||[]).map(p=>({
-      ...p,
-      x:p.x??0,
-      y:p.y??0,
-      spread:p.spread??0,
-      coverage:p.coverage||[],
-      hue:p.hue??35
-    }))
-  };
-
-  show(`
-    <div class="sj-game">
-      <h1>Spread Jelly!</h1>
-      <p>Move your mouse or tilt your phone to spread your jelly!</p>
-
-    <div class="sj-hud">
-        <strong id="sjTimer">30s</strong>
-        <strong id="sjScore">Coverage: 0%</strong>
-    </div>
-
-    <div class="sj-coverage-track">
-        <div id="sjCoverageFill" class="sj-coverage-fill"></div>
-    </div>
-
-      <div id="sjCanvas" class="sj-stage"></div>
-
-      <p id="sjControlHint">Tilt your device or move your mouse.</p>
-    </div>
-  `);
-  document.body.classList.add('sj-active');
-  $('#ui')?.classList.add('sj-practice-screen');
-
-  const stage=$('#sjCanvas');
-
-  if(!SpreadJelly3D.create(stage)){
-    toast('3D graphics could not start on this browser.');
-    return;
-  }
-
-  sjRender(sjState);
-  sjStartControls();
-  sjAnimation=requestAnimationFrame(sjAnimate);
+    // Preserve an already-authorized phone motion listener.
+    const activeMotionHandler=sjOrientationHandler;
+  
+    if(activeMotionHandler){
+      window.removeEventListener(
+        'deviceorientation',
+        activeMotionHandler
+      );
+    }
+  
+    sjOrientationHandler=null;
+  
+    // Leave the instruction/demo mode.
+    sjPracticeStop();
+    sjStop();
+  
+    // Restore phone motion control for the actual game.
+    if(activeMotionHandler){
+      sjOrientationHandler=activeMotionHandler;
+      window.addEventListener(
+        'deviceorientation',
+        sjOrientationHandler
+      );
+    }
+  
+    gameLocked=false;
+    sjVisual={
+      x:null,
+      y:null,
+      vx:0,
+      vy:0,
+      lastFrame:0
+    };
+  
+    sjState={
+      ...data,
+      remainingMs:data.remainingMs??data.durationMs??30000,
+      players:(data.players||[]).map(p=>({
+        ...p,
+        x:p.x??0,
+        y:p.y??0,
+        spread:p.spread??0,
+        coverage:p.coverage||[],
+        hue:p.hue??35
+      }))
+    };
+  
+    show(`
+      <div class="sj-game">
+        <h1>Spread Jelly!</h1>
+        <p>Move your mouse or tilt your phone to spread your jelly!</p>
+  
+        <div class="sj-hud">
+          <strong id="sjTimer">30s</strong>
+          <strong id="sjScore">Coverage: 0%</strong>
+        </div>
+  
+        <div class="sj-coverage-track">
+          <div id="sjCoverageFill" class="sj-coverage-fill"></div>
+        </div>
+  
+        <div id="sjCanvas" class="sj-stage"></div>
+  
+        <p id="sjControlHint">
+          Tilt your device or move your mouse.
+        </p>
+      </div>
+    `);
+  
+    document.body.classList.add('sj-active');
+    $('#ui')?.classList.add('sj-practice-screen');
+  
+    const stage=$('#sjCanvas');
+  
+    if(!window.SpreadJelly3D || !SpreadJelly3D.create(stage)){
+      toast('3D graphics could not start on this browser.');
+      return;
+    }
+  
+    sjRender(sjState);
+    sjStartControls();
+  
+    sjAnimation=requestAnimationFrame(sjAnimate);
 }
 
 function spreadJellyUpdate(data){
@@ -107,38 +140,55 @@ function spreadJellyUpdate(data){
 }
 
 function sjStartControls(){
-  const canvas=$('#sjCanvas');
-  if(!canvas)return;
-
-  // Desktop: pointer position controls pan tilt.
-  sjPointerHandler=e=>{
-    const rect=canvas.getBoundingClientRect();
-    const x=((e.clientX-rect.left)/rect.width-.5)*2;
-    const y=((e.clientY-rect.top)/rect.height-.5)*2;
-    sjSendTilt(x,y);
-  };
-
-  canvas.addEventListener('pointermove',sjPointerHandler);
-
-  // Touch drag is the fallback if motion sensors are unavailable.
-  canvas.addEventListener('pointerdown',e=>{
-    if(e.pointerType==='touch'){
-      canvas.setPointerCapture(e.pointerId);
-      sjPointerHandler(e);
+    const stage=$('#sjCanvas');
+    if(!stage)return;
+  
+    // Mouse movement controls the pan on laptops.
+    sjPointerHandler=e=>{
+      if(gameLocked)return;
+  
+      const rect=stage.getBoundingClientRect();
+  
+      const x=((e.clientX-rect.left)/rect.width-.5)*2;
+      const y=((e.clientY-rect.top)/rect.height-.5)*2;
+  
+      sjSendTilt(x,y);
+    };
+  
+    stage.addEventListener(
+      'pointermove',
+      sjPointerHandler
+    );
+  
+    // Touch dragging remains available as a mobile fallback.
+    stage.addEventListener('pointerdown',e=>{
+      if(e.pointerType==='touch'){
+        e.preventDefault();
+  
+        stage.setPointerCapture(e.pointerId);
+        sjPointerHandler(e);
+      }
+    });
+  
+    stage.addEventListener('pointermove',e=>{
+      if(e.pointerType==='touch' &&
+         stage.hasPointerCapture(e.pointerId)){
+        sjPointerHandler(e);
+      }
+    });
+  
+    stage.addEventListener('pointerup',e=>{
+      if(stage.hasPointerCapture(e.pointerId)){
+        stage.releasePointerCapture(e.pointerId);
+      }
+    });
+  
+    const hint=$('#sjControlHint');
+  
+    if(hint){
+      hint.textContent=
+        'Laptop: move your mouse over the pan. Phone: tilt your device or drag the pan.';
     }
-  });
-
-  canvas.addEventListener('pointermove',e=>{
-    if(e.pointerType==='touch')sjPointerHandler(e);
-  });
-
-  const hint=$('#sjControlHint');
-
-  // Mobile orientation is enabled after explicit permission
-  // on the instruction screen.
-  if(window.DeviceOrientationEvent){
-    if(hint)hint.textContent='Phone tilt enabled when permission is granted.';
-  }
 }
 
 async function sjEnableMotion(){
