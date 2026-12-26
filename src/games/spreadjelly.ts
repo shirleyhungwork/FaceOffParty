@@ -189,13 +189,11 @@ export function createSpreadJellyGame({
 
       states.set(room, state);
 
+      const initialSnapshot = makeSnapshot(room, state);
+
       emit(room, 'spreadjelly:start', {
+        ...initialSnapshot,
         durationMs: ROUND_MS,
-        players: [...players.values()].map(p => ({
-          id: p.id,
-          name: room.players.get(p.id)?.name || 'Player',
-          hue: p.hue,
-        })),
       });
 
       state.timer = setInterval(

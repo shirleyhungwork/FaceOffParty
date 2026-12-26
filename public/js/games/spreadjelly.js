@@ -277,7 +277,18 @@ function spreadJellyStart(data){
   sjStop();
   gameLocked=false;
 
-  sjState={players:data.players||[]};
+  sjState={
+    ...data,
+    remainingMs:data.remainingMs??data.durationMs??30000,
+    players:(data.players||[]).map(p=>({
+      ...p,
+      x:p.x??0,
+      y:p.y??0,
+      spread:p.spread??0,
+      coverage:p.coverage||[],
+      hue:p.hue??35
+    }))
+  };
 
   show(`
     <div class="sj-game">
@@ -301,7 +312,7 @@ function spreadJellyStart(data){
   document.body.classList.add('sj-active');
   $('#ui')?.classList.add('sj-practice-screen');
 
-  sjRender({players:[]});
+  sjRender(sjState);
   sjStartControls();
   sjAnimation=requestAnimationFrame(sjAnimate);
 }
