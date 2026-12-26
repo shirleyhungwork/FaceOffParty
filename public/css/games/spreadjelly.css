@@ -103,3 +103,32 @@ body.sj-active {
     }
   }
   
+/* Fix: Spread Jelly canvases must receive mouse and touch input */
+#sjPracticeCanvas,
+#sjCanvas {
+  position: relative !important;
+  inset: auto !important;
+  display: block !important;
+  z-index: 2 !important;
+  pointer-events: auto !important;
+  flex: 0 0 auto;
+}
+
+#sjPracticeCanvas {
+  width: min(100%, 520px) !important;
+  height: auto !important;
+  margin: 0 auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+#sjPracticeCanvas:active {
+  cursor: grabbing;
+}
+
+#sjCanvas {
+  width: min(100%, 600px) !important;
+  height: auto !important;
+  touch-action: none;
+  cursor: grab;
+}

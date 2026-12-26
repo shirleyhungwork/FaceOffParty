@@ -338,34 +338,49 @@ function sjPracticeSetTilt(x,y){
   sjPracticeDraw();
 }
 
+
 function sjPracticeStart(){
-  document.body.classList.add('sj-active');
-  sjPracticeActive=true;
-  sjPracticeCanvas=$('#sjPracticeCanvas');
-
-  if(!sjPracticeCanvas)return;
-
-  sjPracticePointer=e=>{
-    const rect=sjPracticeCanvas.getBoundingClientRect();
-
-    sjPracticeSetTilt(
-      ((e.clientX-rect.left)/rect.width-.5)*2,
-      ((e.clientY-rect.top)/rect.height-.5)*2
-    );
-  };
-
-  sjPracticeCanvas.addEventListener(
-    'pointermove',
-    sjPracticePointer
-  );
-
-  sjPracticeCanvas.addEventListener('pointerdown',e=>{
-    sjPracticeCanvas.setPointerCapture(e.pointerId);
-    sjPracticePointer(e);
-  });
-
-  sjPracticeDraw();
-}
+    document.body.classList.add('sj-active');
+  
+    sjPracticeActive=true;
+    sjPracticeCanvas=$('#sjPracticeCanvas');
+  
+    if(!sjPracticeCanvas)return;
+  
+    const canvas=sjPracticeCanvas;
+  
+    function movePan(e){
+      if(!sjPracticeActive)return;
+  
+      const rect=canvas.getBoundingClientRect();
+  
+      const x=((e.clientX-rect.left)/rect.width-.5)*2;
+      const y=((e.clientY-rect.top)/rect.height-.5)*2;
+  
+      sjPracticeSetTilt(x,y);
+    }
+  
+    canvas.addEventListener('pointerdown',e=>{
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      movePan(e);
+    });
+  
+    canvas.addEventListener('pointermove',e=>{
+      if(e.pointerType==='mouse' || canvas.hasPointerCapture(e.pointerId)){
+        movePan(e);
+      }
+    });
+  
+    canvas.addEventListener('pointerup',e=>{
+      if(canvas.hasPointerCapture(e.pointerId)){
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    });
+  
+    sjPracticeDraw();
+  }
+    
 
 function sjPracticeStop(){
   sjPracticeActive=false;
