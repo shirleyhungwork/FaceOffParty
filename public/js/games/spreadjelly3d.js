@@ -190,7 +190,7 @@
       panGroup.add(innerRim);
   
       // Coverage cells: positioned on the pan's actual surface.
-      const coverageGeometry=new THREE.CircleGeometry(.255,28);
+      const coverageGeometry=new THREE.CircleGeometry(.32,40);
   
       for(let row=0;row<8;row++){
         for(let col=0;col<12;col++){
@@ -490,11 +490,11 @@
       puddle.position.x=currentX;
       puddle.position.z=currentZ;
       puddle.scale.set(
-        .1+melt*.95,
-        .025+melt*.025,
-        .1+melt*.72
+        .1 + melt * 1.45,
+        .025 + melt * .035,
+        .1 + melt * 1.12
       );
-      puddle.material.opacity=melt*.72;
+      puddle.material.opacity = melt * .82;
   
       renderer.render(scene,camera);
     }
