@@ -192,7 +192,7 @@ export function createSpreadJellyGame({
       const initialSnapshot = makeSnapshot(room, state);
 
       emit(room, 'spreadjelly:start', {
-        ...initialSnapshot,
+        ...makeSnapshot(room, state),
         durationMs: ROUND_MS,
       });
 

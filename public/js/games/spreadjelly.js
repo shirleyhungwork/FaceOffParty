@@ -3,6 +3,8 @@
 
 let sjState=null;
 let sjAnimation=null;
+let sjVisual = {x: null,y: null,vx: 0,vy: 0,lastFrame: 0 };
+
 let sjInputTimer=null;
 let sjOrientationHandler=null;
 let sjPointerHandler=null;
@@ -23,6 +25,7 @@ function sjSendTilt(x,y){
 }
 
 
+
 function sjRender(snapshot){
     const canvas=$('#sjCanvas');
     if(!canvas)return;
@@ -30,7 +33,7 @@ function sjRender(snapshot){
     const ctx=canvas.getContext('2d');
     const w=canvas.width;
     const h=canvas.height;
-    const now=Date.now();
+    const now=performance.now();
   
     ctx.clearRect(0,0,w,h);
   
@@ -42,46 +45,84 @@ function sjRender(snapshot){
     const coverage=Math.max(0,Math.min(1,me?.spread||0));
     const hue=me?.hue??35;
   
+    // Smooth the character's movement between server updates.
+    let px=0;
+    let py=0;
+    let motionX=0;
+    let motionY=0;
+  
+    if(me){
+      const targetX=me.x*size*.75;
+      const targetY=me.y*size*.52;
+  
+      if(sjVisual.x===null){
+        sjVisual.x=targetX;
+        sjVisual.y=targetY;
+      }
+  
+      const dt=Math.min(50,Math.max(1,now-(sjVisual.lastFrame||now)));
+      const oldX=sjVisual.x;
+      const oldY=sjVisual.y;
+      const blend=1-Math.exp(-dt/85);
+  
+      sjVisual.x+=(targetX-sjVisual.x)*blend;
+      sjVisual.y+=(targetY-sjVisual.y)*blend;
+  
+      sjVisual.vx=(sjVisual.x-oldX)/dt;
+      sjVisual.vy=(sjVisual.y-oldY)/dt;
+      sjVisual.lastFrame=now;
+  
+      px=sjVisual.x;
+      py=sjVisual.y;
+  
+      const speed=Math.hypot(sjVisual.vx,sjVisual.vy);
+      if(speed>.005){
+        motionX=sjVisual.vx/speed;
+        motionY=sjVisual.vy/speed;
+      }
+    }
+  
     ctx.save();
     ctx.translate(cx,cy);
   
-    // Pan shadow
-    ctx.fillStyle='rgba(20,35,60,.25)';
+    // Pan shadow and depth.
+    ctx.fillStyle='rgba(15,30,55,.22)';
     ctx.beginPath();
-    ctx.ellipse(0,18,size*1.09,size*.84,0,0,Math.PI*2);
+    ctx.ellipse(0,19,size*1.1,size*.85,0,0,Math.PI*2);
     ctx.fill();
   
-    // Raised pan outer rim
     const rim=ctx.createLinearGradient(0,-size,0,size);
-    rim.addColorStop(0,'#8095ad');
-    rim.addColorStop(.35,'#263a55');
-    rim.addColorStop(1,'#101d32');
+    rim.addColorStop(0,'#a7bfd2');
+    rim.addColorStop(.22,'#536b87');
+    rim.addColorStop(.55,'#243b58');
+    rim.addColorStop(1,'#101e35');
   
     ctx.fillStyle=rim;
     ctx.beginPath();
     ctx.ellipse(0,0,size*1.08,size*.83,0,0,Math.PI*2);
     ctx.fill();
   
-    // Pan interior
+    // Pan interior.
     const inside=ctx.createRadialGradient(
-      -size*.35,-size*.4,5,0,0,size
+      -size*.35,-size*.42,5,
+      0,0,size*1.1
     );
     inside.addColorStop(0,'#ffffff');
-    inside.addColorStop(.7,'#dceaf5');
-    inside.addColorStop(1,'#9eb6cc');
+    inside.addColorStop(.65,'#e9f5fc');
+    inside.addColorStop(1,'#b4cadb');
   
     ctx.fillStyle=inside;
     ctx.beginPath();
     ctx.ellipse(0,-5,size*.94,size*.69,0,0,Math.PI*2);
     ctx.fill();
   
-    // Keep jelly inside the pan.
+    // Everything melted stays inside the pan.
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(0,-5,size*.91,size*.66,0,0,Math.PI*2);
     ctx.clip();
   
-    // Persistent coverage trail.
+    // Draw persistent jelly coverage.
     const covered=me?.coverage||[];
     const cellW=(size*1.82)/12;
     const cellH=(size*1.32)/8;
@@ -94,126 +135,197 @@ function sjRender(snapshot){
       const x=-size*.91+col*cellW;
       const y=-size*.66+row*cellH-5;
   
-      ctx.fillStyle=`hsla(${hue},85%,58%,.78)`;
-      ctx.fillRect(
-        x+1,
-        y+1,
-        cellW-2,
-        cellH-2
-      );
+      const tile=ctx.createLinearGradient(x,y,x,y+cellH);
+      tile.addColorStop(0,`hsla(${hue},95%,76%,.94)`);
+      tile.addColorStop(.48,`hsla(${hue},90%,58%,.91)`);
+      tile.addColorStop(1,`hsla(${hue},88%,43%,.94)`);
   
-      ctx.fillStyle=`hsla(${hue},95%,88%,.22)`;
+      ctx.fillStyle=tile;
+      ctx.fillRect(x+1,y+1,cellW-2,cellH-2);
+  
+      // Small glossy reflection on each covered section.
+      ctx.fillStyle='rgba(255,255,255,.19)';
       ctx.fillRect(
-        x+2,
-        y+2,
-        cellW-4,
-        Math.max(2,cellH*.18)
+        x+3,y+2,
+        Math.max(1,cellW-6),
+        Math.max(2,cellH*.14)
       );
     }
   
-    // Fully melted jelly layer.
-    if(coverage>=1){
-      const melted=ctx.createRadialGradient(
-        -size*.25,-size*.3,5,0,0,size
+    // Gradually expanding melted puddle beneath the character.
+    const melt=Math.min(1,coverage/.82);
+    const fullyMelted=coverage>=.995;
+  
+    if(me && !fullyMelted && coverage>.04){
+      const puddleW=size*(.12+.65*melt);
+      const puddleH=size*(.10+.23*melt);
+  
+      const puddle=ctx.createRadialGradient(
+        px-puddleW*.2,py-puddleH*.35,2,
+        px,py,puddleW
       );
-      melted.addColorStop(0,`hsla(${hue},95%,78%,.9)`);
-      melted.addColorStop(.7,`hsla(${hue},90%,55%,.88)`);
-      melted.addColorStop(1,`hsla(${hue},90%,42%,.92)`);
+  
+      puddle.addColorStop(0,`hsla(${hue},100%,82%,.58)`);
+      puddle.addColorStop(.65,`hsla(${hue},90%,57%,.42)`);
+      puddle.addColorStop(1,`hsla(${hue},85%,42%,.04)`);
+  
+      ctx.fillStyle=puddle;
+      ctx.beginPath();
+      ctx.ellipse(
+        px,py,
+        puddleW,puddleH,
+        Math.atan2(motionY,motionX)*.12,
+        0,Math.PI*2
+      );
+      ctx.fill();
+    }
+  
+    // At full coverage, the whole pan becomes a glossy jelly surface.
+    if(fullyMelted){
+      const melted=ctx.createLinearGradient(
+        -size,-size,size,size
+      );
+      melted.addColorStop(0,`hsla(${hue},100%,82%,.96)`);
+      melted.addColorStop(.48,`hsla(${hue},92%,58%,.96)`);
+      melted.addColorStop(1,`hsla(${hue},90%,42%,.98)`);
   
       ctx.fillStyle=melted;
-      ctx.beginPath();
-      ctx.ellipse(0,-5,size*.91,size*.66,0,0,Math.PI*2);
-      ctx.fill();
+      ctx.fillRect(-size,-size,size*2,size*2);
   
-      // Glossy melted surface
+      // Broad soft highlights.
       ctx.fillStyle='rgba(255,255,255,.25)';
       ctx.beginPath();
       ctx.ellipse(
-        -size*.22,-size*.28,
-        size*.35,size*.10,-.2,0,Math.PI*2
+        -size*.28,-size*.28,
+        size*.38,size*.12,-.25,0,Math.PI*2
+      );
+      ctx.fill();
+  
+      ctx.fillStyle='rgba(255,255,255,.13)';
+      ctx.beginPath();
+      ctx.ellipse(
+        size*.38,size*.18,
+        size*.25,size*.07,.2,0,Math.PI*2
       );
       ctx.fill();
     }
   
-    // Moving jelly character.
-    if(me && coverage<1){
-      const px=me.x*size*.75;
-      const py=me.y*size*.52;
+    // Living jelly character.
+    if(me && !fullyMelted){
+      const wobble=Math.sin(now/105)*.055;
+      const bounce=Math.sin(now/190)*size*.012;
+      const speed=Math.min(1,Math.hypot(sjVisual.vx,sjVisual.vy)*10);
   
-      const melt=Math.min(1,coverage/.85);
-      const wobble=Math.sin(now/115)*.045;
-      const squish=Math.sin(now/170)*.07;
+      // As coverage rises, the body becomes flatter and wider.
+      const baseRadius=size*(.13+.035*melt);
+      const squash=1+Math.sin(now/145)*.07+speed*.08;
+      const rx=baseRadius*(1+1.05*melt)*squash;
+      const ry=baseRadius*(1-.68*melt)/squash;
   
-      const radius=size*(.13+.08*melt);
-      const rx=radius*(1+.9*melt+squish);
-      const ry=radius*(1-.55*melt+wobble);
+      const bodyY=py+bounce;
   
-      // Character shadow
-      ctx.fillStyle='rgba(35,40,60,.23)';
+      // Soft shadow beneath jelly.
+      ctx.fillStyle='rgba(25,35,55,.25)';
       ctx.beginPath();
       ctx.ellipse(
-        px,py+ry*.72,
-        rx*.95,Math.max(3,ry*.28),
+        px,bodyY+ry*.65,
+        rx*.95,Math.max(3,ry*.3),
         0,0,Math.PI*2
       );
       ctx.fill();
   
-      // 3D jelly body
+      // Soft body shape with a slightly wavy bottom.
       const body=ctx.createRadialGradient(
-        px-rx*.35,py-ry*.48,2,
-        px,py,rx*1.2
+        px-rx*.35,bodyY-ry*.5,2,
+        px,bodyY,rx*1.3
       );
-      body.addColorStop(0,`hsl(${hue},100%,94%)`);
-      body.addColorStop(.22,`hsl(${hue},100%,77%)`);
-      body.addColorStop(.65,`hsl(${hue},88%,56%)`);
-      body.addColorStop(1,`hsl(${hue},85%,34%)`);
+      body.addColorStop(0,`hsl(${hue},100%,96%)`);
+      body.addColorStop(.2,`hsl(${hue},100%,81%)`);
+      body.addColorStop(.55,`hsl(${hue},91%,59%)`);
+      body.addColorStop(.84,`hsl(${hue},88%,47%)`);
+      body.addColorStop(1,`hsl(${hue},83%,32%)`);
   
       ctx.fillStyle=body;
       ctx.beginPath();
-      ctx.ellipse(
-        px,py,rx,ry,
-        Math.sin(now/300)*.08,
-        0,Math.PI*2
+      ctx.moveTo(px-rx,bodyY);
+  
+      ctx.bezierCurveTo(
+        px-rx*1.08,bodyY-ry*.65,
+        px-rx*.55,bodyY-ry*1.12,
+        px,bodyY-ry
       );
+      ctx.bezierCurveTo(
+        px+rx*.7,bodyY-ry*1.05,
+        px+rx*1.12,bodyY-ry*.55,
+        px+rx,bodyY+ry*.05
+      );
+      ctx.bezierCurveTo(
+        px+rx*.9,bodyY+ry*.72,
+        px+rx*.45,bodyY+ry*(1.05+wobble),
+        px,bodyY+ry
+      );
+      ctx.bezierCurveTo(
+        px-rx*.55,bodyY+ry*(1.04-wobble),
+        px-rx*1.08,bodyY+ry*.65,
+        px-rx,bodyY
+      );
+      ctx.closePath();
       ctx.fill();
   
-      // Glossy highlight
-      ctx.fillStyle='rgba(255,255,255,.48)';
+      // Bright 3D shine.
+      const shine=ctx.createRadialGradient(
+        px-rx*.28,bodyY-ry*.52,1,
+        px-rx*.18,bodyY-ry*.38,rx*.65
+      );
+      shine.addColorStop(0,'rgba(255,255,255,.72)');
+      shine.addColorStop(.35,'rgba(255,255,255,.28)');
+      shine.addColorStop(1,'rgba(255,255,255,0)');
+  
+      ctx.fillStyle=shine;
       ctx.beginPath();
       ctx.ellipse(
-        px-rx*.25,py-ry*.48,
-        rx*.38,ry*.16,-.25,0,Math.PI*2
+        px-rx*.16,bodyY-ry*.35,
+        rx*.65,ry*.42,-.25,0,Math.PI*2
       );
       ctx.fill();
   
-      // Eyes roll in the direction of movement.
-      const eyeY=py-ry*.12;
-      const eyeOffset=rx*.24;
-      const lookX=Math.max(-3,Math.min(3,(me.x||0)*3));
-      const lookY=Math.max(-2,Math.min(2,(me.y||0)*2));
+      // Eyes look in the direction the jelly is actually moving.
+      const eyeY=bodyY-ry*.12;
+      const eyeOffset=rx*.25;
+      const eyeRadius=Math.max(3,Math.min(9,rx*.16));
+      const lookX=motionX*eyeRadius*.55;
+      const lookY=motionY*eyeRadius*.55;
   
-      const blink=(now%4300)>4050;
-      const eyeRadius=Math.max(3,Math.min(8,rx*.17));
+      const blink=(now%4700)>4470;
   
       for(const side of [-1,1]){
         const ex=px+side*eyeOffset;
+  
+        ctx.fillStyle='rgba(30,35,50,.12)';
+        ctx.beginPath();
+        ctx.ellipse(
+          ex,eyeY+1,
+          eyeRadius*1.1,eyeRadius*1.25,
+          0,0,Math.PI*2
+        );
+        ctx.fill();
   
         ctx.fillStyle='#fff';
         ctx.beginPath();
   
         if(blink){
-          ctx.ellipse(ex,eyeY,eyeRadius,1.5,0,0,Math.PI*2);
+          ctx.ellipse(ex,eyeY,eyeRadius,1.8,0,0,Math.PI*2);
         }else{
           ctx.ellipse(
             ex,eyeY,
-            eyeRadius,eyeRadius*1.18,
+            eyeRadius,eyeRadius*1.22,
             0,0,Math.PI*2
           );
         }
         ctx.fill();
   
         if(!blink){
-          ctx.fillStyle='#23324a';
+          ctx.fillStyle='#26334b';
           ctx.beginPath();
           ctx.arc(
             ex+lookX,
@@ -226,28 +338,44 @@ function sjRender(snapshot){
           ctx.fillStyle='white';
           ctx.beginPath();
           ctx.arc(
-            ex+lookX-1.5,
-            eyeY+lookY-1.5,
-            Math.max(1.2,eyeRadius*.17),
+            ex+lookX-eyeRadius*.15,
+            eyeY+lookY-eyeRadius*.18,
+            Math.max(1.3,eyeRadius*.18),
             0,Math.PI*2
           );
           ctx.fill();
         }
       }
+  
+      // Tiny cheek highlights.
+      ctx.fillStyle='rgba(255,255,255,.22)';
+      ctx.beginPath();
+      ctx.ellipse(
+        px-rx*.58,bodyY+ry*.16,
+        rx*.12,ry*.09,0,0,Math.PI*2
+      );
+      ctx.ellipse(
+        px+rx*.58,bodyY+ry*.16,
+        rx*.12,ry*.09,0,0,Math.PI*2
+      );
+      ctx.fill();
     }
   
     ctx.restore();
   
-    // Pan rim highlight
-    ctx.strokeStyle='rgba(255,255,255,.55)';
+    // Raised glossy pan rim.
+    ctx.strokeStyle='rgba(255,255,255,.52)';
     ctx.lineWidth=5;
     ctx.beginPath();
-    ctx.ellipse(0,0,size*1.03,size*.79,0,Math.PI*1.05,Math.PI*1.9);
+    ctx.ellipse(
+      0,0,size*1.03,size*.79,
+      0,Math.PI*1.05,Math.PI*1.9
+    );
     ctx.stroke();
   
     ctx.restore();
   
-    // Coverage display
+    // HUD.
     const score=$('#sjScore');
     if(score){
       score.textContent=`Coverage: ${Math.round(coverage*100)}%`;
@@ -263,7 +391,8 @@ function sjRender(snapshot){
       timer.textContent=
         `${Math.ceil((snapshot?.remainingMs||0)/1000)}s`;
     }
-}
+  }
+  
 
 function sjAnimate(){
     if(!sjState)return;
@@ -276,6 +405,8 @@ function sjAnimate(){
 function spreadJellyStart(data){
   sjStop();
   gameLocked=false;
+
+  sjVisual={x:null,y:null,vx:0,vy:0,lastFrame:0};
 
   sjState={
     ...data,
