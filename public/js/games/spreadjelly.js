@@ -49,50 +49,44 @@ function sjAnimate(){
 
 
 function spreadJellyStart(data){
-    // Preserve an already-authorized phone motion listener.
-    const activeMotionHandler=sjOrientationHandler;
+    // Preserve the authorized phone motion listener.
+    const motionHandler = sjOrientationHandler;
   
-    if(activeMotionHandler){
-      window.removeEventListener(
-        'deviceorientation',
-        activeMotionHandler
-      );
-    }
-  
-    sjOrientationHandler=null;
-  
-    // Leave the instruction/demo mode.
+    // Exit instruction/demo mode.
     sjPracticeStop();
+  
+    // Clean up previous game state.
     sjStop();
   
-    // Restore phone motion control for the actual game.
-    if(activeMotionHandler){
-      sjOrientationHandler=activeMotionHandler;
+    // Restore the phone motion listener.
+    if(motionHandler){
+      sjOrientationHandler = motionHandler;
       window.addEventListener(
         'deviceorientation',
         sjOrientationHandler
       );
     }
   
-    gameLocked=false;
-    sjVisual={
-      x:null,
-      y:null,
-      vx:0,
-      vy:0,
-      lastFrame:0
+    gameLocked = false;
+  
+    sjVisual = {
+      x: null,
+      y: null,
+      vx: 0,
+      vy: 0,
+      lastFrame: 0
     };
   
-    sjState={
+    sjState = {
       ...data,
-      remainingMs:data.remainingMs??data.durationMs??30000,
-      players:(data.players||[]).map(p=>({
+      remainingMs: data.remainingMs ?? data.durationMs ?? 30000,
+      players: (data.players || []).map(p => ({
         ...p,
-        x:p.x??0,
-        y:p.y??0,
-        spread:p.spread??0,
-        coverage:p.coverage||[],
-        hue:p.hue??35
+        x: p.x ?? 0,
+        y: p.y ?? 0,
+        spread: p.spread ?? 0,
+        coverage: p.coverage || [],
+        hue: p.hue ?? 35
       }))
     };
   
@@ -121,7 +115,7 @@ function spreadJellyStart(data){
     document.body.classList.add('sj-active');
     $('#ui')?.classList.add('sj-practice-screen');
   
-    const stage=$('#sjCanvas');
+    const stage = $('#sjCanvas');
   
     if(!window.SpreadJelly3D || !SpreadJelly3D.create(stage)){
       toast('3D graphics could not start on this browser.');
@@ -131,12 +125,17 @@ function spreadJellyStart(data){
     sjRender(sjState);
     sjStartControls();
   
-    sjAnimation=requestAnimationFrame(sjAnimate);
+    sjAnimation = requestAnimationFrame(sjAnimate);
 }
+  
 
 function spreadJellyUpdate(data){
-  if(!sjState||gameLocked)return;
-  sjState=data;
+    if(!sjState || gameLocked)return;
+  
+    sjState=data;
+  
+    // Update the 3D jelly using the latest server position.
+    sjRender(data);
 }
 
 function sjStartControls(){
