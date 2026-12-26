@@ -651,31 +651,3 @@ pointer-events: auto;
 touch-action: none;
 }
 
-/* Richer kitchen atmosphere */
-body.sj-active {
-    background: #30221e !important;
-    color: #fff2df !important;
-  }
-  
-  body.sj-active #ui {
-    background: #30221e !important;
-    color: #fff2df !important;
-  }
-  
-  .sj-game {
-    color: #fff2df;
-  }
-  
-  #sjCanvas {
-    background: linear-gradient(145deg, #68432e, #30221e) !important;
-    border: 2px solid #8a6245;
-    box-shadow: 0 14px 36px rgba(0,0,0,.38);
-  }
-  
-  .sj-hud {
-    color: #fff2df;
-  }
-  
-  #sjControlHint {
-    color: #f4d6b3;
-  }

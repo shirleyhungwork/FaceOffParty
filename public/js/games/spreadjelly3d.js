@@ -47,16 +47,12 @@
       startTime=performance.now();
   
       scene=new THREE.Scene();
-      scene.background=new THREE.Color('#30221e');
+      scene.background=new THREE.Color('#dcecf8');
   
-      camera=new THREE.PerspectiveCamera(
-        34,
-        600/440,
-        .1,
-        100
-      );
-      camera.position.set(0,7.6,10.8);
-      camera.lookAt(0,.15,0);
+      camera=new THREE.PerspectiveCamera(35,600/440,.1,100);
+      camera.position.set(0,10,0.01);
+      camera.up.set(0,0,-1);
+      camera.lookAt(0,0,0);
   
       renderer=new THREE.WebGLRenderer({
         antialias:true,
@@ -187,64 +183,42 @@
       panGroup=new THREE.Group();
       animationRoot.add(panGroup);
   
-      // Handle, extending toward the player.
-      const handle=new THREE.Mesh(
-        new THREE.CylinderGeometry(.22,.27,2.35,48),
-        material('#35465c',.24,.78)
-      );
-      handle.rotation.x=Math.PI/2;
-      handle.position.set(0,.02,3.55);
-      handle.castShadow=true;
-      panGroup.add(handle);
-  
-      const handleEnd=new THREE.Mesh(
-        new THREE.SphereGeometry(.25,32,20),
-        material('#26374e',.2,.7)
-      );
-      handleEnd.scale.set(1,.85,1.3);
-      handleEnd.position.set(0,.02,4.7);
-      panGroup.add(handleEnd);
-  
-      // Deep pan body.
+      // Full-screen square non-stick pan.
       const panBase=new THREE.Mesh(
-        new THREE.CylinderGeometry(2.88,3.03,.42,96),
-        material('#34465e',.22,.82)
+            new THREE.BoxGeometry(6,.32,6),
+            material('#303b49',.28,.55)
       );
-      panBase.scale.z=.79;
       panBase.position.y=-.04;
-      panBase.castShadow=true;
       panBase.receiveShadow=true;
+      panBase.castShadow=true;
       panGroup.add(panBase);
-  
-      // Brushed-metal cooking surface.
+      
+      // Dark cooking surface.
       const interior=new THREE.Mesh(
-        new THREE.CylinderGeometry(2.73,2.73,.12,96),
-        material('#aabccc',.28,.68)
+            new THREE.PlaneGeometry(5.78,5.78),
+            material('#202a36',.3,.28)
       );
-      interior.scale.z=.78;
-      interior.position.y=.205;
+      interior.rotation.x=-Math.PI/2;
+      interior.position.y=.13;
       interior.receiveShadow=true;
-      panGroup.add(interior);
-  
-      // Raised rolled metal rim.
-      const rim=new THREE.Mesh(
-        new THREE.TorusGeometry(2.76,.16,24,112),
-        material('#dce8f0',.17,.82)
-      );
-      rim.rotation.x=Math.PI/2;
-      rim.scale.z=.78;
-      rim.position.y=.26;
-      rim.castShadow=true;
-      panGroup.add(rim);
-  
-      const innerRim=new THREE.Mesh(
-        new THREE.TorusGeometry(2.59,.045,12,112),
-        material('#748ba1',.24,.72)
-      );
-      innerRim.rotation.x=Math.PI/2;
-      innerRim.scale.z=.78;
-      innerRim.position.y=.285;
-      panGroup.add(innerRim);
+        panGroup.add(interior);
+        
+      // Four raised metallic edges.
+      const rimMaterial=material('#8296a9',.2,.75);
+      for(const [x,z,w,d] of [
+            [0,-2.94,6,.12],
+            [0,2.94,6,.12],
+            [-2.94,0,.12,6],
+            [2.94,0,.12,6]
+      ]){
+            const edge=new THREE.Mesh(
+            new THREE.BoxGeometry(w,.22,d),
+            rimMaterial
+            );
+            edge.position.set(x,.12,z);
+            edge.castShadow=true;
+            panGroup.add(edge);
+      }
   
       // Coverage cells: positioned on the pan's actual surface.
       const coverageGeometry=new THREE.CircleGeometry(.32,40);
@@ -288,8 +262,8 @@
           opacity:.0
         })
       );
-      puddle.position.set(0,.32,0);
-      puddle.scale.set(.1,.025,.1);
+      puddle.position.set(0,.18,0);
+      puddle.scale.set(.18,.035,.18);
       puddle.renderOrder=3;
       panGroup.add(puddle);
   
@@ -403,7 +377,7 @@
         const covered=!!coverage[i];
   
         tile.material.opacity=covered ? 0.94 : 0;
-        tile.visible=covered;
+        tile.visible=false;
   
         if(covered){
           tile.material.color.setHSL(
@@ -543,15 +517,24 @@
           THREE.MathUtils.clamp(-dz*2,-.035,.035);
       }
   
-      // Glossy puddle expands as the character melts.
-      puddle.position.x=currentX;
-      puddle.position.z=currentZ;
-      puddle.scale.set(
-        .1 + melt * 1.45,
-        .025 + melt * .035,
-        .1 + melt * 1.12
-      );
-      puddle.material.opacity = melt * .82;
+      // One continuous, growing liquid puddle.
+        puddle.position.x=currentX;
+        puddle.position.z=currentZ;
+        const liquidSize=.18+melt*2.65;
+        puddle.scale.set(
+        liquidSize,
+        .035,
+        liquidSize
+        );
+        puddle.material.opacity=.92;
+
+        // Character gradually melts into the liquid.
+        const characterScale=1-melt*.82;
+        jellyGroup.scale.set(
+        characterScale,
+        characterScale,
+        characterScale
+        );
   
       renderer.render(scene,camera);
     }
