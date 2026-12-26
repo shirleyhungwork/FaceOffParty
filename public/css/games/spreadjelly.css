@@ -461,4 +461,99 @@ body.sj-active {
 /* Keep button readable and tappable */
 #ui.sj-practice-screen > #gameReadyBtn:disabled {
     opacity: .65 !important;
-}  
+}
+
+
+/* Spread Jelly: use the full mobile screen vertically */
+@media (max-width: 700px) {
+
+    #ui.sj-practice-screen {
+      height: 100svh !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      box-sizing: border-box !important;
+  
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+  
+      padding: 12px 12px max(14px, env(safe-area-inset-bottom)) !important;
+      gap: 8px !important;
+    }
+  
+    /* Keep the title at the top */
+    #ui.sj-practice-screen > h1 {
+      flex: 0 0 auto !important;
+      margin: 5px 0 8px !important;
+      font-size: clamp(24px, 6vw, 32px) !important;
+    }
+  
+    /* Let How to Play fill the remaining vertical space */
+    #ui.sj-practice-screen .demo-card {
+      flex: 1 1 0 !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      width: 100% !important;
+  
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: space-evenly !important;
+  
+      overflow-y: auto !important;
+      margin: 0 auto !important;
+      padding: 14px 12px !important;
+      box-sizing: border-box !important;
+    }
+  
+    #ui.sj-practice-screen .demo-card h2 {
+      font-size: clamp(19px, 5vw, 25px) !important;
+      margin: 4px 0 8px !important;
+    }
+  
+    /* Give the practice pan more vertical room */
+    #ui.sj-practice-screen .demo-scene {
+      flex: 1 1 auto !important;
+      min-height: 190px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
+  
+    #ui.sj-practice-screen #sjPracticeCanvas {
+      width: min(100%, 480px) !important;
+      max-height: 32dvh !important;
+      height: auto !important;
+      object-fit: contain !important;
+    }
+  
+    #ui.sj-practice-screen .sj-practice {
+      width: 100% !important;
+      gap: 8px !important;
+    }
+  
+    #ui.sj-practice-screen .sj-practice-hint {
+      font-size: 14px !important;
+      margin: 5px 0 !important;
+    }
+  
+    #ui.sj-practice-screen .demo-card > p {
+      font-size: clamp(13px, 3.5vw, 16px) !important;
+      line-height: 1.4 !important;
+      margin: 8px 0 !important;
+    }
+  
+    /* Give the player list comfortable spacing */
+    #ui.sj-practice-screen #gameReadyStatus {
+      flex: 0 0 auto !important;
+      margin: 8px 0 !important;
+    }
+  
+    /* Keep Ready at the bottom */
+    #ui.sj-practice-screen > #gameReadyBtn {
+      flex: 0 0 auto !important;
+      margin: 4px auto 8px !important;
+      min-height: 58px !important;
+      width: min(86%, 360px) !important;
+    }
+  }
+  
