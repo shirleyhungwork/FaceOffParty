@@ -36,10 +36,17 @@ function sjRender(snapshot){
 function sjAnimate(){
     if(!sjState || gameLocked)return;
   
-    SpreadJelly3D.render();
+    try {
+      SpreadJelly3D.render();
+    } catch(error) {
+      console.error('Spread Jelly 3D rendering error:',error);
+      cancelAnimationFrame(sjAnimation);
+      return;
+    }
+  
     sjAnimation=requestAnimationFrame(sjAnimate);
 }
-  
+
 
 function spreadJellyStart(data){
   sjStop();

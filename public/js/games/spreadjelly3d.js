@@ -455,22 +455,29 @@
   
       const width=1+melt*.62+speed*.08;
       const height=1-melt*.56-speed*.06;
-  
+
+      // Calculate before updating the character's eyes.
+      const eyeScale=THREE.MathUtils.clamp(
+      1-currentSpread*1.15,0,1
+      );
+
       jellyBody.scale.set(width,height,width);
+
       eyesGroup.scale.set(
-        eyeScale*width,
-        eyeScale*height,
-        eyeScale
+      eyeScale*width,
+      eyeScale*height,
+      eyeScale
+      );
+      eyesGroup.position.y=.12*height;
+      eyesGroup.position.z=.49*width;
+      eyesGroup.scale.set(
+      eyeScale*width,
+      eyeScale*height,
+      eyeScale
       );
       eyesGroup.position.y=.12*height;
       eyesGroup.position.z=.49*width;
       deformJelly(time,currentSpread,speed);
-  
-      // Eyes gradually sink into the melting jelly.
-      const eyeScale=THREE.MathUtils.clamp(
-        1-currentSpread*1.15,0,1
-      );
-      eyesGroup.scale.setScalar(eyeScale);
   
       for(let i=0;i<pupils.length;i++){
         pupils[i].position.x=(i===0?-.17:.17)+
