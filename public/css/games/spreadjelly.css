@@ -372,4 +372,45 @@ body.sj-active {
       font-size: 11px !important;
     }
 }
+
+
+
+/* FINAL FIX: Always keep Spread Jelly Ready button visible */
+#ui.sj-practice-screen {
+    box-sizing: border-box !important;
+    padding-bottom: 100px !important;
+    overflow-x: hidden !important;
+  }
+  
+  #ui.sj-practice-screen #gameReadyBtn {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  
+    position: fixed !important;
+    left: 50% !important;
+    bottom: max(18px, env(safe-area-inset-bottom)) !important;
+  
+    transform: translateX(-50%) !important;
+  
+    width: min(86vw, 320px) !important;
+    min-height: 52px !important;
+  
+    margin: 0 !important;
+    z-index: 99999 !important;
+  
+    font-size: 17px !important;
+    box-shadow: 0 6px 18px rgba(30,50,80,.28) !important;
+  }
+  
+  /* Preserve centering while pressing */
+  #ui.sj-practice-screen #gameReadyBtn:active {
+    transform: translateX(-50%) scale(.97) !important;
+  }
+  
+  /* Ensure the player list doesn't cover the button */
+  #ui.sj-practice-screen #gameReadyStatus {
+    position: relative;
+    z-index: 1;
+}
   
