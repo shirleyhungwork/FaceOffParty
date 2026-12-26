@@ -1144,8 +1144,12 @@ function requestGameResume(){
     }
 
     // The room may be between two games or displaying results.
-    // Keep the authenticated socket connected and wait for the
-    // next server event. Do not send the player back to the lobby.
+    // If room:update has already restored this game's intro or screen,
+    // don't overwrite it with the generic transition message.
+    if(result.game && currentGame===result.game){
+      return;
+    }
+
     show(`
       <div class="big">🔄</div>
       <h2>Reconnected!</h2>

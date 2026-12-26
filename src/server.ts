@@ -534,7 +534,7 @@ io.on('connection',s=>{
 
     s.join(r.code);
 
-    if(r.gameSelectionPending && r.hostId===p.id){
+    if(r.gameSelectionPending){
       s.emit('session:choose-game',{
         round:r.gameSelectionPending.round,
         total:r.gameSelectionPending.total,
