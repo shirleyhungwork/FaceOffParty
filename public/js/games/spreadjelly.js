@@ -421,7 +421,7 @@ function sjMotionButtonHtml(){
       return `
         <button type="button" class="secondary"
           onclick="sjEnableMotion()">
-          Enable Phone Tilt
+          Enable Tilt Controls
         </button>
       `;
     }

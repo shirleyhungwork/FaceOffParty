@@ -1770,7 +1770,7 @@ function gameIntro(data){
 
   const demos={
     quickdraw:{
-      instruction:'Wait for the screen to turn green. Then tap as quickly as possible. Tap early and you lose!',
+      instruction:'Phone: tilt your device to move the jelly. If tilt does not work, touch and drag the pan. Laptop: move your mouse over the pan. Practise first, then press I’m Ready!',
       visual:`<div class="demo-quickdraw">
         <div class="demo-light">WAIT</div>
         <div class="demo-light go">TAP!</div>
@@ -1821,7 +1821,7 @@ function gameIntro(data){
         <div class="sj-practice">
           <canvas id="sjPracticeCanvas" width="520" height="300"></canvas>
           <p class="sj-practice-hint" id="sjPracticeHint">
-            Move your mouse over the pan to practise.
+            Phone: tilt your device to practise. If it doesn't work, touch and drag the pan.
           </p>
           ${sjMotionButtonHtml()}
         </div>

@@ -47,7 +47,7 @@
       startTime=performance.now();
   
       scene=new THREE.Scene();
-      scene.background=new THREE.Color('#c7e7f6');
+      scene.background=new THREE.Color('#30221e');
   
       camera=new THREE.PerspectiveCamera(
         34,
@@ -111,18 +111,75 @@
       rimLight.position.set(0,5,-4);
       scene.add(rimLight);
   
-      // Soft floor and contact shadow.
-      const floor=new THREE.Mesh(
-        new THREE.PlaneGeometry(200,200),
+      // Warm kitchen countertop.
+    const counter=new THREE.Mesh(
+        new THREE.PlaneGeometry(18,14),
         new THREE.MeshStandardMaterial({
-          color:'#c7e7f6',
-          roughness:.88
+        color:'#68432e',
+        roughness:.48,
+        metalness:.04
         })
-      );
-      floor.rotation.x=-Math.PI/2;
-      floor.position.y=-.34;
-      floor.receiveShadow=true;
-      scene.add(floor);
+    );
+    counter.rotation.x=-Math.PI/2;
+    counter.position.y=-.34;
+    counter.receiveShadow=true;
+    scene.add(counter);
+    
+    // Kitchen wall behind the pan.
+    const kitchenWall=new THREE.Mesh(
+        new THREE.PlaneGeometry(18,8),
+        new THREE.MeshStandardMaterial({
+        color:'#49332b',
+        roughness:.9
+        })
+    );
+    kitchenWall.position.set(0,3.3,-5.5);
+    scene.add(kitchenWall);
+    
+    // Dark, warm backsplash.
+    const backsplash=new THREE.Mesh(
+        new THREE.PlaneGeometry(18,2.1),
+        new THREE.MeshStandardMaterial({
+        color:'#31504d',
+        roughness:.55
+        })
+    );
+    backsplash.position.set(0,1.45,-5.35);
+    scene.add(backsplash);
+    
+    // Subtle backsplash tile pattern.
+    const tileMaterial=new THREE.MeshStandardMaterial({
+        color:'#52716a',
+        roughness:.48
+    });
+    for(let row=0;row<4;row++){
+        for(let col=0;col<16;col++){
+        const tile=new THREE.Mesh(
+            new THREE.BoxGeometry(1.08,.48,.035),
+            tileMaterial
+        );
+        tile.position.set(
+            -8.1+col*1.08,
+            .68+row*.52,
+            -5.28
+        );
+        scene.add(tile);
+        }
+    }
+    
+    // Upper kitchen cabinets.
+    const cabinetMaterial=new THREE.MeshStandardMaterial({
+        color:'#60402f',
+        roughness:.62
+    });
+    for(const x of [-5.4,-2.8,2.8,5.4]){
+        const cabinet=new THREE.Mesh(
+        new THREE.BoxGeometry(2.35,1.45,.55),
+        cabinetMaterial
+        );
+        cabinet.position.set(x,3.45,-5.05);
+        scene.add(cabinet);
+    }
   
       animationRoot=new THREE.Group();
       scene.add(animationRoot);
