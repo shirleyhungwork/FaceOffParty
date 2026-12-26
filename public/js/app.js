@@ -1961,11 +1961,20 @@ function gameIntro(data){
         <p>Waiting for player list...</p>
       </div>
 
+      ${currentGame==='spreadjelly'?'':`
+        <button id="gameReadyBtn"
+          onclick="confirmGameReady()">
+          I'm Ready!
+        </button>
+      `}
+    </div>
+
+    ${currentGame==='spreadjelly'?`
       <button id="gameReadyBtn"
         onclick="confirmGameReady()">
         I'm Ready!
       </button>
-    </div>
+    `:''}
   `);
 
   if(currentGame==='spreadjelly'){

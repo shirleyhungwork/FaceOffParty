@@ -413,4 +413,52 @@ body.sj-active {
     position: relative;
     z-index: 1;
 }
+
+
+
+/* Spread Jelly: dedicated Ready button area */
+#ui.sj-practice-screen {
+    box-sizing: border-box !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
   
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+  
+    padding: 8px 12px max(12px, env(safe-area-inset-bottom)) !important;
+}
+  
+/* How to Play card stays above the Ready button */
+#ui.sj-practice-screen .demo-card {
+    flex: 0 1 auto !important;
+    width: 100% !important;
+    max-height: 82dvh !important;
+    overflow-y: auto !important;
+    margin: 4px auto !important;
+}
+  
+/* Ready is now a sibling of the card, not inside it */
+#ui.sj-practice-screen > #gameReadyBtn {
+    position: relative !important;
+    left: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+  
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  
+    flex: 0 0 auto !important;
+    width: min(86%, 320px) !important;
+    min-height: 52px !important;
+  
+    margin: auto auto 8px !important;
+    z-index: 100 !important;
+}
+  
+/* Keep button readable and tappable */
+#ui.sj-practice-screen > #gameReadyBtn:disabled {
+    opacity: .65 !important;
+}  
