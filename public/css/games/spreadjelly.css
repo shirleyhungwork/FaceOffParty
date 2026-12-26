@@ -223,3 +223,153 @@ body.sj-active {
     box-shadow: 0 0 10px rgba(80,190,230,.5);
     transition: width .18s ease-out;
 }  
+
+
+/* =========================================
+   SPREAD JELLY — COMPACT MOBILE READY SCREEN
+========================================= */
+
+@media (max-width: 700px) {
+    body.sj-active {
+      height: 100dvh !important;
+      min-height: 100dvh !important;
+      overflow: hidden !important;
+      padding: 0 !important;
+      align-items: center !important;
+    }
+  
+    #ui.sj-practice-screen {
+      position: fixed !important;
+      top: 0 !important;
+      left: 2vw !important;
+      width: 96vw !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      margin: 0 !important;
+      padding: 7px 12px 78px !important;
+      overflow: hidden !important;
+      border-radius: 18px !important;
+      display: block !important;
+    }
+  
+    /* Remove oversized game icon */
+    #ui.sj-practice-screen > .big {
+      display: none !important;
+    }
+  
+    /* Compact game title */
+    #ui.sj-practice-screen > h1 {
+      font-size: 23px !important;
+      margin: 2px 0 5px !important;
+    }
+  
+    /* Compact How to Play card */
+    #ui.sj-practice-screen .demo-card {
+      width: 100% !important;
+      max-width: none !important;
+      margin: 3px auto !important;
+      padding: 8px 10px !important;
+      border-radius: 16px !important;
+    }
+  
+    #ui.sj-practice-screen .demo-card h2 {
+      font-size: 17px !important;
+      margin: 0 0 4px !important;
+    }
+  
+    /* Remove the large minimum demo height */
+    #ui.sj-practice-screen .demo-scene {
+      min-height: 0 !important;
+      height: auto !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+  
+    #ui.sj-practice-screen .sj-practice {
+      gap: 2px !important;
+    }
+  
+    /* Smaller practice pan */
+    #ui.sj-practice-screen #sjPracticeCanvas {
+      display: block !important;
+      width: auto !important;
+      height: auto !important;
+      max-width: 100% !important;
+      max-height: 19dvh !important;
+      margin: 0 auto !important;
+    }
+  
+    #ui.sj-practice-screen .sj-practice-hint {
+      font-size: 11px !important;
+      margin: 2px 0 !important;
+    }
+  
+    #ui.sj-practice-screen .sj-practice button {
+      padding: 6px 12px !important;
+      font-size: 12px !important;
+      margin: 2px !important;
+    }
+  
+    /* Shorten the instruction text */
+    #ui.sj-practice-screen .demo-card > p {
+      font-size: 12px !important;
+      line-height: 1.2 !important;
+      margin: 5px 0 !important;
+    }
+  
+    /* Compact player readiness list */
+    #ui.sj-practice-screen .demo-ready-list {
+      margin: 4px auto !important;
+    }
+  
+    #ui.sj-practice-screen .demo-ready-player {
+      padding: 3px 6px !important;
+      font-size: 12px !important;
+    }
+  
+    #ui.sj-practice-screen .jelly-avatar {
+      width: 32px !important;
+      height: 29px !important;
+    }
+  
+    #ui.sj-practice-screen #gameReadyStatus {
+      margin: 3px 0 !important;
+    }
+  
+    /* Keep Ready visible at the bottom of the phone */
+    #ui.sj-practice-screen #gameReadyBtn {
+      position: fixed !important;
+      left: 50% !important;
+      bottom: max(12px, env(safe-area-inset-bottom)) !important;
+      transform: translateX(-50%) !important;
+      z-index: 1000 !important;
+      width: min(85vw, 320px) !important;
+      min-height: 48px !important;
+      margin: 0 !important;
+      font-size: 17px !important;
+    }
+  
+    #ui.sj-practice-screen #gameReadyBtn:active:not(:disabled) {
+      transform: translateX(-50%) scale(.97) !important;
+    }
+}
+  
+  /* Short phone screens */
+@media (max-width: 700px) and (max-height: 650px) {
+    #ui.sj-practice-screen {
+      padding-top: 3px !important;
+    }
+  
+    #ui.sj-practice-screen #sjPracticeCanvas {
+      max-height: 15dvh !important;
+    }
+  
+    #ui.sj-practice-screen .demo-card {
+      padding: 5px 8px !important;
+    }
+  
+    #ui.sj-practice-screen .demo-card > p {
+      font-size: 11px !important;
+    }
+}
+  

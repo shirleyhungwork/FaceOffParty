@@ -504,6 +504,8 @@ function sjPracticeSetTilt(x,y){
 
 function sjPracticeStart(){
     document.body.classList.add('sj-active');
+
+    $('#ui')?.classList.add('sj-practice-screen');
   
     sjPracticeActive=true;
     if(
