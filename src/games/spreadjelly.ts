@@ -1,6 +1,12 @@
 
 import type { Room } from '../gameTypes';
 
+const ROUND_MS = 30_000;
+const TICK_MS = 100;
+const GRID_COLS = 12;
+const GRID_ROWS = 8;
+const GRID_SIZE = GRID_COLS * GRID_ROWS;
+
 type JellyPlayer = {
   id: string;
   x: number;
@@ -9,10 +15,11 @@ type JellyPlayer = {
   vy: number;
   tiltX: number;
   tiltY: number;
+  coverage: boolean[];
   spread: number;
-  evenness: number;
   inputAt: number;
   score: number;
+  hue: number;
 };
 
 type JellyState = {
@@ -30,10 +37,6 @@ type IO = {
   };
 };
 
-const ROUND_MS = 30_000;
-const TICK_MS = 100;
-const MAX_TILT = 1;
-
 export function createSpreadJellyGame({
   io,
   points,
@@ -47,6 +50,29 @@ export function createSpreadJellyGame({
     io.to(room.code).emit(event, data);
   }
 
+  function markCoverage(p: JellyPlayer) {
+    for (let row = 0; row < GRID_ROWS; row++) {
+      for (let col = 0; col < GRID_COLS; col++) {
+        const index = row * GRID_COLS + col;
+        if (p.coverage[index]) continue;
+
+        const gx = ((col + 0.5) / GRID_COLS) * 2 - 1;
+        const gy = ((row + 0.5) / GRID_ROWS) * 2 - 1;
+
+        const dx = (gx - p.x) / 0.19;
+        const dy = (gy - p.y) / 0.23;
+
+        if (dx * dx + dy * dy <= 1) {
+          p.coverage[index] = true;
+        }
+      }
+    }
+
+    const covered = p.coverage.filter(Boolean).length;
+    p.spread = covered / GRID_SIZE;
+    p.score = Math.round(p.spread * 100);
+  }
+
   function makeSnapshot(room: Room, state: JellyState) {
     return {
       remainingMs: Math.max(0, state.endsAt - Date.now()),
@@ -57,17 +83,10 @@ export function createSpreadJellyGame({
         y: p.y,
         spread: p.spread,
         score: p.score,
+        coverage: p.coverage,
+        hue: p.hue,
       })),
     };
-  }
-
-  function calculateScore(p: JellyPlayer) {
-    // Spread is earned by moving the jelly over new pan areas.
-    // Evenness rewards movement in both directions.
-    const coverage = Math.min(100, p.spread * 100);
-    const evenness = Math.min(100, p.evenness * 100);
-
-    return Math.round(coverage * 0.75 + evenness * 0.25);
   }
 
   function finish(room: Room, state: JellyState) {
@@ -79,12 +98,13 @@ export function createSpreadJellyGame({
     const players = [...state.players.values()]
       .map(p => {
         const player = room.players.get(p.id);
+
         return {
           id: p.id,
           name: player?.name || 'Player',
           avatar: player?.avatar || '',
           score: p.score,
-          detail: `${Math.round(p.spread * 100)}% jelly coverage`,
+          detail: `${p.score}% jelly coverage`,
         };
       })
       .sort((a, b) => b.score - a.score);
@@ -106,35 +126,18 @@ export function createSpreadJellyGame({
     const now = Date.now();
 
     for (const p of state.players.values()) {
-      const elapsed = Math.min(1, (now - p.inputAt) / 1000);
-
-      // Prevent stale input from continuing to tilt the pan.
       if (now - p.inputAt > 700) {
         p.tiltX *= 0.7;
         p.tiltY *= 0.7;
       }
 
-      const oldX = p.x;
-      const oldY = p.y;
-
       p.vx = (p.vx + p.tiltX * 0.018) * 0.94;
       p.vy = (p.vy + p.tiltY * 0.018) * 0.94;
 
-      p.x = Math.max(-0.88, Math.min(0.88, p.x + p.vx));
-      p.y = Math.max(-0.88, Math.min(0.88, p.y + p.vy));
+      p.x = Math.max(-0.82, Math.min(0.82, p.x + p.vx));
+      p.y = Math.max(-0.82, Math.min(0.82, p.y + p.vy));
 
-      const movement = Math.hypot(p.x - oldX, p.y - oldY);
-
-      // Spread grows with movement, with diminishing returns.
-      p.spread = Math.min(1, p.spread + movement * 0.12);
-
-      // Reward movement across both axes instead of circling one spot.
-      p.evenness = Math.min(
-        1,
-        p.evenness + (Math.abs(p.x) + Math.abs(p.y)) * 0.0008
-      );
-
-      p.score = calculateScore(p);
+      markCoverage(p);
     }
 
     emit(room, 'spreadjelly:update', makeSnapshot(room, state));
@@ -147,25 +150,33 @@ export function createSpreadJellyGame({
   function play(room: Room): Promise<any[]> {
     return new Promise(resolve => {
       const now = Date.now();
-
       const players = new Map<string, JellyPlayer>();
 
-      for (const p of room.players.values()) {
-        if (!p.online || p.reconnecting) continue;
+      let rosterIndex = 0;
 
-        players.set(p.id, {
-          id: p.id,
+      for (const player of room.players.values()) {
+        const hue = (18 + rosterIndex * 137.508) % 360;
+        rosterIndex++;
+
+        if (!player.online || player.reconnecting) continue;
+
+        const jelly: JellyPlayer = {
+          id: player.id,
           x: 0,
           y: 0,
           vx: 0,
           vy: 0,
           tiltX: 0,
           tiltY: 0,
-          spread: 0.08,
-          evenness: 0,
+          coverage: Array(GRID_SIZE).fill(false),
+          spread: 0,
           inputAt: now,
           score: 0,
-        });
+          hue,
+        };
+
+        markCoverage(jelly);
+        players.set(player.id, jelly);
       }
 
       const state: JellyState = {
@@ -183,6 +194,7 @@ export function createSpreadJellyGame({
         players: [...players.values()].map(p => ({
           id: p.id,
           name: room.players.get(p.id)?.name || 'Player',
+          hue: p.hue,
         })),
       });
 
@@ -198,17 +210,15 @@ export function createSpreadJellyGame({
     if (!state || state.finished) return;
 
     const player = state.players.get(uid);
-    if (!player) return;
-
-    if (input?.type !== 'spreadjelly:tilt') return;
+    if (!player || input?.type !== 'spreadjelly:tilt') return;
 
     const x = Number(input.x);
     const y = Number(input.y);
 
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    player.tiltX = Math.max(-MAX_TILT, Math.min(MAX_TILT, x));
-    player.tiltY = Math.max(-MAX_TILT, Math.min(MAX_TILT, y));
+    player.tiltX = Math.max(-1, Math.min(1, x));
+    player.tiltY = Math.max(-1, Math.min(1, y));
     player.inputAt = Date.now();
   }
 

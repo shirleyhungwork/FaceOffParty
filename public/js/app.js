@@ -1815,10 +1815,7 @@ function gameIntro(data){
           <p class="sj-practice-hint" id="sjPracticeHint">
             Move your mouse over the pan to practise.
           </p>
-          <button type="button" class="secondary"
-            onclick="sjEnableMotion()">
-            Enable Phone Tilt
-          </button>
+          ${sjMotionButtonHtml()}
         </div>
       `
     }

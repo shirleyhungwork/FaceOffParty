@@ -22,98 +22,256 @@ function sjSendTilt(x,y){
   });
 }
 
+
 function sjRender(snapshot){
-  const canvas=$('#sjCanvas');
-  if(!canvas)return;
-
-  const ctx=canvas.getContext('2d');
-  const w=canvas.width;
-  const h=canvas.height;
-
-  ctx.clearRect(0,0,w,h);
-
-  const cx=w/2;
-  const cy=h/2;
-  const size=Math.min(w,h)*.42;
-
-  ctx.save();
-  ctx.translate(cx,cy);
-
-  // Pan shadow
-  ctx.fillStyle='rgba(30,50,80,.18)';
-  ctx.beginPath();
-  ctx.ellipse(0,12,size*1.05,size*.8,0,0,Math.PI*2);
-  ctx.fill();
-
-  // Pan body
-  ctx.fillStyle='#34465f';
-  ctx.beginPath();
-  ctx.ellipse(0,0,size*1.05,size*.8,0,0,Math.PI*2);
-  ctx.fill();
-
-  // Pan interior
-  const gradient=ctx.createRadialGradient(
-    -size*.3,-size*.3,5,0,0,size
-  );
-  gradient.addColorStop(0,'#f7fbff');
-  gradient.addColorStop(1,'#a9c1d5');
-
-  ctx.fillStyle=gradient;
-  ctx.beginPath();
-  ctx.ellipse(0,-5,size*.91,size*.68,0,0,Math.PI*2);
-  ctx.fill();
-
-  // Melted jelly spread
-  for(const p of snapshot?.players||[]){
-    if(p.id!==uid)continue;
-
-    const px=p.x*size*.75;
-    const py=p.y*size*.55;
-    const radius=size*(.12+Math.min(.45,p.spread*.45));
-
-    const jelly=ctx.createRadialGradient(
-      px-radius*.3,py-radius*.4,2,
-      px,py,radius
+    const canvas=$('#sjCanvas');
+    if(!canvas)return;
+  
+    const ctx=canvas.getContext('2d');
+    const w=canvas.width;
+    const h=canvas.height;
+    const now=Date.now();
+  
+    ctx.clearRect(0,0,w,h);
+  
+    const me=(snapshot?.players||[]).find(p=>p.id===uid);
+    const cx=w/2;
+    const cy=h/2;
+    const size=Math.min(w,h)*.42;
+  
+    const coverage=Math.max(0,Math.min(1,me?.spread||0));
+    const hue=me?.hue??35;
+  
+    ctx.save();
+    ctx.translate(cx,cy);
+  
+    // Pan shadow
+    ctx.fillStyle='rgba(20,35,60,.25)';
+    ctx.beginPath();
+    ctx.ellipse(0,18,size*1.09,size*.84,0,0,Math.PI*2);
+    ctx.fill();
+  
+    // Raised pan outer rim
+    const rim=ctx.createLinearGradient(0,-size,0,size);
+    rim.addColorStop(0,'#8095ad');
+    rim.addColorStop(.35,'#263a55');
+    rim.addColorStop(1,'#101d32');
+  
+    ctx.fillStyle=rim;
+    ctx.beginPath();
+    ctx.ellipse(0,0,size*1.08,size*.83,0,0,Math.PI*2);
+    ctx.fill();
+  
+    // Pan interior
+    const inside=ctx.createRadialGradient(
+      -size*.35,-size*.4,5,0,0,size
     );
-
-    jelly.addColorStop(0,'#fff4b1');
-    jelly.addColorStop(.5,'#f6bd43');
-    jelly.addColorStop(1,'#d98623');
-
-    ctx.fillStyle=jelly;
+    inside.addColorStop(0,'#ffffff');
+    inside.addColorStop(.7,'#dceaf5');
+    inside.addColorStop(1,'#9eb6cc');
+  
+    ctx.fillStyle=inside;
     ctx.beginPath();
-    ctx.ellipse(
-      px,py,
-      radius*(1+Math.abs(p.x)*.3),
-      radius*(.8+Math.abs(p.y)*.3),
-      0,0,Math.PI*2
-    );
+    ctx.ellipse(0,-5,size*.94,size*.69,0,0,Math.PI*2);
     ctx.fill();
-
-    // Jelly character eyes
-    ctx.fillStyle='#fff';
+  
+    // Keep jelly inside the pan.
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(px-radius*.22,py-radius*.12,5,0,Math.PI*2);
-    ctx.arc(px+radius*.22,py-radius*.12,5,0,Math.PI*2);
-    ctx.fill();
-
-    ctx.fillStyle='#263653';
+    ctx.ellipse(0,-5,size*.91,size*.66,0,0,Math.PI*2);
+    ctx.clip();
+  
+    // Persistent coverage trail.
+    const covered=me?.coverage||[];
+    const cellW=(size*1.82)/12;
+    const cellH=(size*1.32)/8;
+  
+    for(let i=0;i<covered.length;i++){
+      if(!covered[i])continue;
+  
+      const col=i%12;
+      const row=Math.floor(i/12);
+      const x=-size*.91+col*cellW;
+      const y=-size*.66+row*cellH-5;
+  
+      ctx.fillStyle=`hsla(${hue},85%,58%,.78)`;
+      ctx.fillRect(
+        x+1,
+        y+1,
+        cellW-2,
+        cellH-2
+      );
+  
+      ctx.fillStyle=`hsla(${hue},95%,88%,.22)`;
+      ctx.fillRect(
+        x+2,
+        y+2,
+        cellW-4,
+        Math.max(2,cellH*.18)
+      );
+    }
+  
+    // Fully melted jelly layer.
+    if(coverage>=1){
+      const melted=ctx.createRadialGradient(
+        -size*.25,-size*.3,5,0,0,size
+      );
+      melted.addColorStop(0,`hsla(${hue},95%,78%,.9)`);
+      melted.addColorStop(.7,`hsla(${hue},90%,55%,.88)`);
+      melted.addColorStop(1,`hsla(${hue},90%,42%,.92)`);
+  
+      ctx.fillStyle=melted;
+      ctx.beginPath();
+      ctx.ellipse(0,-5,size*.91,size*.66,0,0,Math.PI*2);
+      ctx.fill();
+  
+      // Glossy melted surface
+      ctx.fillStyle='rgba(255,255,255,.25)';
+      ctx.beginPath();
+      ctx.ellipse(
+        -size*.22,-size*.28,
+        size*.35,size*.10,-.2,0,Math.PI*2
+      );
+      ctx.fill();
+    }
+  
+    // Moving jelly character.
+    if(me && coverage<1){
+      const px=me.x*size*.75;
+      const py=me.y*size*.52;
+  
+      const melt=Math.min(1,coverage/.85);
+      const wobble=Math.sin(now/115)*.045;
+      const squish=Math.sin(now/170)*.07;
+  
+      const radius=size*(.13+.08*melt);
+      const rx=radius*(1+.9*melt+squish);
+      const ry=radius*(1-.55*melt+wobble);
+  
+      // Character shadow
+      ctx.fillStyle='rgba(35,40,60,.23)';
+      ctx.beginPath();
+      ctx.ellipse(
+        px,py+ry*.72,
+        rx*.95,Math.max(3,ry*.28),
+        0,0,Math.PI*2
+      );
+      ctx.fill();
+  
+      // 3D jelly body
+      const body=ctx.createRadialGradient(
+        px-rx*.35,py-ry*.48,2,
+        px,py,rx*1.2
+      );
+      body.addColorStop(0,`hsl(${hue},100%,94%)`);
+      body.addColorStop(.22,`hsl(${hue},100%,77%)`);
+      body.addColorStop(.65,`hsl(${hue},88%,56%)`);
+      body.addColorStop(1,`hsl(${hue},85%,34%)`);
+  
+      ctx.fillStyle=body;
+      ctx.beginPath();
+      ctx.ellipse(
+        px,py,rx,ry,
+        Math.sin(now/300)*.08,
+        0,Math.PI*2
+      );
+      ctx.fill();
+  
+      // Glossy highlight
+      ctx.fillStyle='rgba(255,255,255,.48)';
+      ctx.beginPath();
+      ctx.ellipse(
+        px-rx*.25,py-ry*.48,
+        rx*.38,ry*.16,-.25,0,Math.PI*2
+      );
+      ctx.fill();
+  
+      // Eyes roll in the direction of movement.
+      const eyeY=py-ry*.12;
+      const eyeOffset=rx*.24;
+      const lookX=Math.max(-3,Math.min(3,(me.x||0)*3));
+      const lookY=Math.max(-2,Math.min(2,(me.y||0)*2));
+  
+      const blink=(now%4300)>4050;
+      const eyeRadius=Math.max(3,Math.min(8,rx*.17));
+  
+      for(const side of [-1,1]){
+        const ex=px+side*eyeOffset;
+  
+        ctx.fillStyle='#fff';
+        ctx.beginPath();
+  
+        if(blink){
+          ctx.ellipse(ex,eyeY,eyeRadius,1.5,0,0,Math.PI*2);
+        }else{
+          ctx.ellipse(
+            ex,eyeY,
+            eyeRadius,eyeRadius*1.18,
+            0,0,Math.PI*2
+          );
+        }
+        ctx.fill();
+  
+        if(!blink){
+          ctx.fillStyle='#23324a';
+          ctx.beginPath();
+          ctx.arc(
+            ex+lookX,
+            eyeY+lookY,
+            eyeRadius*.48,
+            0,Math.PI*2
+          );
+          ctx.fill();
+  
+          ctx.fillStyle='white';
+          ctx.beginPath();
+          ctx.arc(
+            ex+lookX-1.5,
+            eyeY+lookY-1.5,
+            Math.max(1.2,eyeRadius*.17),
+            0,Math.PI*2
+          );
+          ctx.fill();
+        }
+      }
+    }
+  
+    ctx.restore();
+  
+    // Pan rim highlight
+    ctx.strokeStyle='rgba(255,255,255,.55)';
+    ctx.lineWidth=5;
     ctx.beginPath();
-    ctx.arc(px-radius*.22,py-radius*.12,2.5,0,Math.PI*2);
-    ctx.arc(px+radius*.22,py-radius*.12,2.5,0,Math.PI*2);
-    ctx.fill();
-  }
-
-  ctx.restore();
-
-  const score=$('#sjScore');
-  const me=(snapshot?.players||[]).find(p=>p.id===uid);
-  if(score&&me)score.textContent=`Spread: ${Math.round(me.score)}%`;
-
-  const timer=$('#sjTimer');
-  if(timer)timer.textContent=
-    `${Math.ceil((snapshot?.remainingMs||0)/1000)}s`;
+    ctx.ellipse(0,0,size*1.03,size*.79,0,Math.PI*1.05,Math.PI*1.9);
+    ctx.stroke();
+  
+    ctx.restore();
+  
+    // Coverage display
+    const score=$('#sjScore');
+    if(score){
+      score.textContent=`Coverage: ${Math.round(coverage*100)}%`;
+    }
+  
+    const fill=$('#sjCoverageFill');
+    if(fill){
+      fill.style.width=`${coverage*100}%`;
+    }
+  
+    const timer=$('#sjTimer');
+    if(timer){
+      timer.textContent=
+        `${Math.ceil((snapshot?.remainingMs||0)/1000)}s`;
+    }
 }
+
+function sjAnimate(){
+    if(!sjState)return;
+  
+    sjRender(sjState);
+    sjAnimation=requestAnimationFrame(sjAnimate);
+}
+  
 
 function spreadJellyStart(data){
   sjStop();
@@ -126,10 +284,14 @@ function spreadJellyStart(data){
       <h1>Spread Jelly!</h1>
       <p>Move your mouse or tilt your phone to spread your jelly!</p>
 
-      <div class="sj-hud">
+    <div class="sj-hud">
         <strong id="sjTimer">30s</strong>
-        <strong id="sjScore">Spread: 0%</strong>
-      </div>
+        <strong id="sjScore">Coverage: 0%</strong>
+    </div>
+
+    <div class="sj-coverage-track">
+        <div id="sjCoverageFill" class="sj-coverage-fill"></div>
+    </div>
 
       <canvas id="sjCanvas" width="600" height="440"></canvas>
 
@@ -137,15 +299,16 @@ function spreadJellyStart(data){
     </div>
   `);
   document.body.classList.add('sj-active');
+  $('#ui')?.classList.add('sj-practice-screen');
 
   sjRender({players:[]});
   sjStartControls();
+  sjAnimation=requestAnimationFrame(sjAnimate);
 }
 
 function spreadJellyUpdate(data){
   if(!sjState||gameLocked)return;
   sjState=data;
-  sjRender(data);
 }
 
 function sjStartControls(){
@@ -343,6 +506,12 @@ function sjPracticeStart(){
     document.body.classList.add('sj-active');
   
     sjPracticeActive=true;
+    if(
+        window.DeviceOrientationEvent &&
+        typeof window.DeviceOrientationEvent.requestPermission!=='function'
+    ){
+        sjEnableMotion();
+    }
     sjPracticeCanvas=$('#sjPracticeCanvas');
   
     if(!sjPracticeCanvas)return;
@@ -380,7 +549,7 @@ function sjPracticeStart(){
   
     sjPracticeDraw();
   }
-    
+
 
 function sjPracticeStop(){
   sjPracticeActive=false;
@@ -394,4 +563,18 @@ function sjPracticeStop(){
 
   sjPracticeCanvas=null;
   sjPracticePointer=null;
+  $('#ui')?.classList.remove('sj-practice-screen');
+}
+
+
+function sjMotionButtonHtml(){
+    if(typeof window.DeviceOrientationEvent?.requestPermission==='function'){
+      return `
+        <button type="button" class="secondary"
+          onclick="sjEnableMotion()">
+          Enable Phone Tilt
+        </button>
+      `;
+    }
+    return '';
 }
