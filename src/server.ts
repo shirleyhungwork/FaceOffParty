@@ -662,8 +662,11 @@ io.on('connection',s=>{
       snapshot =
         (fakeArtistGame as any).getResumeSnapshot?.(r, uid) ?? null;
     } else if (game === 'balloonblast') {
-        snapshot =
-          balloonBlastGame.getResumeSnapshot(r) ?? null;
+      snapshot =
+        balloonBlastGame.getResumeSnapshot(r) ?? null;
+    } else if (game === 'spreadjelly') {
+      snapshot =
+        spreadJellyGame.getResumeSnapshot(r) ?? null;
     } else if (
       game === 'quickdraw' ||
       game === 'tapfrenzy' ||

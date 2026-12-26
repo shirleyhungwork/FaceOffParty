@@ -203,6 +203,14 @@ export function createSpreadJellyGame({
     });
   }
 
+  function getResumeSnapshot(room: Room) {
+    const state = states.get(room);
+  
+    if (!state || state.finished) return null;
+  
+    return makeSnapshot(room, state);
+  }
+
   function handleInput(room: Room, uid: string, input: any) {
     const state = states.get(room);
     if (!state || state.finished) return;
@@ -231,5 +239,5 @@ export function createSpreadJellyGame({
     player.inputAt = Date.now();
   }
 
-  return { play, handleInput, handleDisconnect };
+  return { play, handleInput, handleDisconnect, getResumeSnapshot };
 }

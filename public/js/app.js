@@ -1052,6 +1052,10 @@ function restoreGameSnapshot(game,snapshot){
     case 'balloonblast':
       balloonBlastStart(snapshot);
       return true;
+    
+    case 'spreadjelly':
+      spreadJellyStart(snapshot);
+      return true;
 
     case 'fakeartist':
       fakeArtistStart({
