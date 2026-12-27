@@ -44,20 +44,23 @@ function redLightRunError(data) {
   redLightRunRender();
 }
 
-function redLightRunStep(foot) {
-  if (
-    !rlrState ||
-    rlrState.phase !== 'green' ||
-    !socket?.connected
-  ) {
-    return;
-  }
 
-  socket.emit('input', {
-    type: 'redlightrun:step',
-    foot,
-  });
+function redLightRunStep(foot) {
+    if (
+      !rlrState ||
+      !socket?.connected
+    ) {
+      return;
+    }
+  
+    // Always send movement input, including during red light.
+    // The server decides whether the player moves or gets caught.
+    socket.emit('input', {
+      type: 'redlightrun:step',
+      foot,
+    });
 }
+  
 
 /* Laptop keyboard support:
    Left arrow = left foot
@@ -158,7 +161,7 @@ function redLightRunRenderArena(players, isRed) {
           ? `<span class="rlr-player-status">🏆 #${p.finishOrder || ''}</span>`
           : isOffline
             ? '<span class="rlr-player-status">Offline</span>'
-            : `<span class="rlr-player-status">${Math.round(progress)}%</span>`
+            : ''
         }
       </div>
     `;
@@ -199,11 +202,10 @@ function redLightRunRender() {
   );
 
   const canMove =
-    rlrState.phase === 'green' &&
-    !!me &&
-    me.online !== false &&
-    !me.missed &&
-    !me.finished;
+  !!me &&
+  me.online !== false &&
+  !me.missed &&
+  !me.finished;
 
   const isRed = rlrState.phase === 'red';
 

@@ -156,9 +156,20 @@ export function createRedLightRunGame({
   function schedulePhase(room: Room, s: RLRState) {
     if (s.finished) return;
 
-    const delay = s.phase === 'green'
-      ? 2500 + randomInt(2500)
-      : 1200 + randomInt(1200);
+    let delay: number;
+
+    if (s.phase === 'green') {
+    // 80% chance of turning within 1–3 seconds.
+    // 20% chance of a longer 3–5 second green-light period.
+    const shortInterval = randomInt(10) < 8;
+
+    delay = shortInterval
+        ? 1000 + randomInt(2000)
+        : 3000 + randomInt(2000);
+    } else {
+    // Keep the red-light period between 1.2 and 2.4 seconds.
+    delay = 1200 + randomInt(1200);
+    }
 
     s.phaseTimer = setTimeout(() => {
       if (states.get(room) !== s || s.finished) return;
@@ -232,7 +243,7 @@ export function createRedLightRunGame({
     runner.lastFoot = foot;
     runner.lastStepAt = Date.now();
     // 8.5% per alternating footstep: approximately 12 steps to finish.
-    runner.progress = Math.min(100, runner.progress + 8.5);
+    runner.progress = Math.min(100, runner.progress + 1);
 
     if (runner.progress >= 100) {
       runner.finishedAt = Date.now();
