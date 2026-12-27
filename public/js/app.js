@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast: 'Balloon Blast',spreadjelly:'Spread Jelly'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast: '🎈',spreadjelly:'🍮'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -294,10 +294,6 @@ function connectSocket(onConnected){
 
     gameLocked=true;
 
-    if(currentGame==='spreadjelly'){
-      sjPracticeStop();
-    }
-
     // Remove the instruction/demo screen immediately.
     show(`
       <div class="big">${GAME_ICONS[currentGame]||'🎮'}</div>
@@ -335,10 +331,6 @@ function connectSocket(onConnected){
   socket.on('balloonblast:guess-result',balloonBlastGuessResult);
   socket.on('balloonblast:pop',balloonBlastPop);
   socket.on('balloonblast:error',balloonBlastError);
-
-  socket.on('spreadjelly:start',spreadJellyStart);
-  socket.on('spreadjelly:update',spreadJellyUpdate);
-  socket.on('spreadjelly:finished',spreadJellyFinished);
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
@@ -1051,10 +1043,6 @@ function restoreGameSnapshot(game,snapshot){
 
     case 'balloonblast':
       balloonBlastStart(snapshot);
-      return true;
-    
-    case 'spreadjelly':
-      spreadJellyStart(snapshot);
       return true;
 
     case 'fakeartist':
@@ -1794,7 +1782,6 @@ function gameIntro(data){
       </div>`
     },
     
-    
     tab7:{
       instruction:'Take turns counting. When the number contains 7 or is a multiple of 7, clap instead of saying the number!',
       visual:'<div id="tab7DemoPlay"></div>'
@@ -1814,18 +1801,6 @@ function gameIntro(data){
         <div class="demo-balloon-guess">Guess: 42</div>
         <div class="demo-balloon-pop">💥</div>
       </div>`
-    },
-    spreadjelly:{
-      instruction:'Practice first! Move your mouse or tilt your phone to roll your jelly around the pan. When you are comfortable, press I’m Ready!',
-      visual:`
-        <div class="sj-practice">
-          <canvas id="sjPracticeCanvas" width="520" height="300"></canvas>
-          <p class="sj-practice-hint" id="sjPracticeHint">
-            Phone: tilt your device to practise. If it doesn't work, touch and drag the pan.
-          </p>
-          ${sjMotionButtonHtml()}
-        </div>
-      `
     }
   };
 
@@ -1968,26 +1943,8 @@ function gameIntro(data){
       <div id="gameReadyStatus">
         <p>Waiting for player list...</p>
       </div>
-
-      ${currentGame==='spreadjelly'?'':`
-        <button id="gameReadyBtn"
-          onclick="confirmGameReady()">
-          I'm Ready!
-        </button>
-      `}
     </div>
-
-    ${currentGame==='spreadjelly'?`
-      <button id="gameReadyBtn"
-        onclick="confirmGameReady()">
-        I'm Ready!
-      </button>
-    `:''}
   `);
-
-  if(currentGame==='spreadjelly'){
-    sjPracticeStart();
-  }
 
   if(currentGame==='tab7'){
     tab7DemoNumber=6;
@@ -2069,9 +2026,7 @@ function gameCountdown(data){
 function gameResult(data){
   clearInterval(tab7ClockTimer);
   clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
-  if(data?.game==='spreadjelly'){
-    sjStop();
-  }
+  
   const rows=data?.results||[];
   const totals=data?.totals||[];
   const game=data?.game;

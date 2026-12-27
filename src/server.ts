@@ -14,7 +14,6 @@ import {createTapFrenzyGame} from './games/tapfrenzy';
 import {createPerfectFiveGame} from './games/perfectfive';
 import {createFakeArtistGame} from './games/fakeartist';
 import { createBalloonBlastGame } from './games/balloonblast';
-import { createSpreadJellyGame } from './games/spreadjelly';
 import { GAME_ORDER, GAME_MIN_PLAYERS } from './games/registry';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
@@ -389,7 +388,6 @@ const tapFrenzyGame=createTapFrenzyGame({io,sleep,randomInt});
 const perfectFiveGame=createPerfectFiveGame({io,sleep,randomInt});
 const fakeArtistGame=createFakeArtistGame({io,sleep,randomInt,points:POINTS});
 const balloonBlastGame = createBalloonBlastGame({io,sleep,randomInt,points: POINTS});
-const spreadJellyGame = createSpreadJellyGame({io,points: POINTS});
 const standardGames={quickdraw:quickDrawGame,tapfrenzy:tapFrenzyGame,perfectfive:perfectFiveGame} as const;
 
 
@@ -449,7 +447,6 @@ function finalizeDisconnect(r:Room,p:P){
 
   fakeArtistGame.handleDisconnect(r,p.id);
   balloonBlastGame.handleDisconnect(r,p.id);
-  spreadJellyGame.handleDisconnect(r,p.id);
 
   if(r.hostId===p.id){
     transferHost(r);
@@ -664,9 +661,6 @@ io.on('connection',s=>{
     } else if (game === 'balloonblast') {
       snapshot =
         balloonBlastGame.getResumeSnapshot(r) ?? null;
-    } else if (game === 'spreadjelly') {
-      snapshot =
-        spreadJellyGame.getResumeSnapshot(r) ?? null;
     } else if (
       game === 'quickdraw' ||
       game === 'tapfrenzy' ||
@@ -869,7 +863,6 @@ io.on('connection',s=>{
     if(e?.type?.startsWith('fakeartist:')){fakeArtistGame.handleInput(r,uid,e);return;}
     if(e?.type?.startsWith('balloonblast:')){balloonBlastGame.handleInput(r, uid, e);return;}
     if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
-    if(e?.type==='spreadjelly:tilt'){spreadJellyGame.handleInput(r,uid,e);return;}
     if(r.round){
       const game=standardGames[r.round.game as keyof typeof standardGames];
       game?.handleInput(r.round,uid,String(e?.type));
@@ -1000,32 +993,6 @@ async function session(r: Room) {
         await sleep(6000);
 
         r.activeGame = undefined;
-        push(r);
-
-        completedGames++;
-        continue;
-      }
-
-      // SPREAD JELLY
-      if(g==='spreadjelly'){
-        const rows=await spreadJellyGame.play(r);
-
-        rows.forEach(x=>{
-          const p=r.players.get(x.id);
-          if(p)p.total+=x.points;
-        });
-
-        log.push({g,rows});
-
-        io.to(r.code).emit('game:result',{
-          game:g,
-          results:rows,
-          totals:snap(r).players
-        });
-
-        await sleep(6000);
-
-        r.activeGame=undefined;
         push(r);
 
         completedGames++;
