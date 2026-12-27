@@ -1,6 +1,6 @@
 'use strict';
 let faState=null,faCanvas=null,faCtx=null,faDrawing=false,faTurnTimer=null,faMyRole=null,faWord=null,faTurnId=0,faLastPoint=null,faRevealData=null;
-let faPrivacyStage = 'warning';
+let faPrivacyStage = 'visible';
 let faPendingSecret = null;
 const FA_COLORS = [
   '#e53935', // Red
@@ -16,6 +16,70 @@ const FA_COLORS = [
   '#00838f', // Cyan
   '#5e35b1'  // Deep purple
 ];
+
+
+function faPrivacyEnabled() {
+  return isHost && roomSnapshot?.shareScreen === true;
+}
+
+function faPrivacyContinue() {
+  faPrivacyStage = 'viewing';
+  faRenderSecret();
+}
+
+function faPrivacyReady() {
+  faPrivacyStage = 'hidden';
+  faRenderSecret();
+}
+
+function faPrivacyLookAgain() {
+  faPrivacyStage = 'viewing';
+  faRenderSecret();
+}
+
+function faRenderSecret() {
+  const el = document.querySelector('#faRole');
+  if (!el) return;
+
+  if (faPrivacyEnabled() && faPrivacyStage === 'warning') {
+    el.innerHTML = `
+      <strong>🔒 Stop screen sharing first</strong>
+      <p>Continue only after your screen is no longer being shared.</p>
+      <button onclick="faPrivacyContinue()">
+        Continue — show my private information
+      </button>
+    `;
+    faMessage('Your private information is ready. Please stop sharing your screen first.');
+    return;
+  }
+
+  if (faPrivacyEnabled() && faPrivacyStage === 'hidden') {
+    el.innerHTML = `
+      <strong>Your role and secret word are hidden.</strong>
+      <button class="secondary" onclick="faPrivacyLookAgain()">
+        Take a look again
+      </button>
+    `;
+    faMessage('Your private information is hidden.');
+    return;
+  }
+
+  el.innerHTML = faMyRole === 'fake'
+    ? '<strong>You are the Fake Artist!</strong><br>You do not know the secret word. Blend in!'
+    : faMyRole === 'provider'
+      ? `<strong>You are the Answer Provider.</strong><br>Secret word: <b>${esc(faWord)}</b>`
+      : `<strong>You are a Real Artist!</strong><br>Secret word: <b>${esc(faWord)}</b>`;
+
+  if (faPrivacyEnabled()) {
+    el.insertAdjacentHTML('beforeend', `
+      <button onclick="faPrivacyReady()">
+        Ready — hide my private information
+      </button>
+    `);
+  }
+
+  faMessage('Your private role and word are shown above.');
+}
 
 function faPlayerColor(playerId) {
   const index = (faState?.players || [])
@@ -64,22 +128,9 @@ function faStart(data){faState={phase:'drawing',round:1,totalRounds:3,activePlay
 
 
 function faRole(data) {
-  const changed =
-    !faPendingSecret ||
-    faPendingSecret.role !== data.role ||
-    faPendingSecret.word !== data.word;
-
   faMyRole = data.role;
   faWord = data.word;
-  faPendingSecret = {
-    role: data.role,
-    word: data.word
-  };
-
-  if (changed) {
-    faPrivacyStage = 'warning';
-  }
-
+  faPrivacyStage = faPrivacyEnabled() ? 'warning' : 'visible';
   faRenderSecret();
 }
 
@@ -289,34 +340,46 @@ function faReveal(data){faRevealData=data;clearInterval(faTurnTimer);faState.pha
 
 function fakeArtistTopic(data) {
   const controls = document.querySelector('#faControls');
+  if (!controls) return;
 
-  faMessage('You are the Answer Provider. Choose the secret word.');
+  clearInterval(faTurnTimer);
 
+  if (faPrivacyEnabled()) {
+    faPrivacyStage = 'warning';
+    document.querySelector('#faRole').innerHTML = `
+      <strong>🔒 Stop screen sharing first</strong>
+      <p>You will enter the secret word next.</p>
+      <button onclick="faShowTopicInput(${Number(data.endsAt)})">
+        Continue
+      </button>
+    `;
+    faMessage('Please stop sharing your screen before entering the secret word.');
+    controls.innerHTML = '';
+    return;
+  }
+
+  faShowTopicInput(data.endsAt);
+}
+
+function faShowTopicInput(endsAt) {
+  const controls = document.querySelector('#faControls');
   if (!controls) return;
 
   controls.innerHTML = `
     <h3>Choose the secret word</h3>
     <p>Enter a word for the Real Artists. The Fake Artist will not see it.</p>
-    <input
-      id="faTopicInput"
+    <input id="faTopicInput"
       maxlength="40"
       placeholder="Enter secret word"
-      autocomplete="off"
-    >
+      autocomplete="off">
     <button onclick="faSubmitTopic()">Submit word</button>
-    <div id="faTopicTimer" class="fa-timer">60s</div>
+    <div id="faTopicTimer">60s</div>
   `;
 
   clearInterval(faTurnTimer);
-
   faTurnTimer = setInterval(() => {
-    const left = Math.max(
-      0,
-      Math.ceil((data.endsAt - Date.now()) / 1000)
-    );
-
+    const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     const timer = document.querySelector('#faTopicTimer');
-
     if (timer) timer.textContent = `${left}s`;
   }, 250);
 }

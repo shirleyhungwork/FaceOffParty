@@ -104,3 +104,12 @@
   border-radius: 14px;
   font-weight: 700;
 }
+
+.fa-privacy-card {
+  padding: 18px;
+  margin: 12px 0;
+  border: 2px solid #7c3aed;
+  border-radius: 16px;
+  background: #f1edff;
+  text-align: center;
+}

@@ -225,3 +225,12 @@
     user-select: none;
     transition: filter .2s ease;
   }
+
+
+  .mm-privacy-card {
+    max-width: 360px;
+  }
+  
+  .mm-privacy-card p {
+    margin: 8px 0;
+  }

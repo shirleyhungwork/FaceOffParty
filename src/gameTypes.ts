@@ -100,5 +100,6 @@ export type Room = {
   sessionRunning?: boolean;
   activeGame?: string;
   readyCheck?: GameReadyCheck;
+  shareScreen: boolean;
 };
 

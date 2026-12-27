@@ -5,46 +5,69 @@ let mmState = null;
 let mmClock = null;
 let mmMessage = '';
 let mmSecretNumber = null;
-let mmPrivacyStage = 'warning';
-// warning → viewing → masked
+
+let mmPrivacyStage = 'visible';
+
+function mmPrivacyEnabled() {
+  return isHost && roomSnapshot?.shareScreen === true;
+}
+
+function mmPrivacyContinue() {
+  mmPrivacyStage = 'viewing';
+  mastermindRender();
+}
+
+function mmPrivacyReady() {
+  mmPrivacyStage = 'hidden';
+  mastermindRender();
+}
+
+function mmPrivacyLookAgain() {
+  mmPrivacyStage = 'viewing';
+  mastermindRender();
+}
+
 
 function mastermindStart(data) {
     mmState = data;
-
+  
     // Preserve the private number if it arrived before the start event.
     if (data?.secretNumber !== undefined && data?.secretNumber !== null) {
-        mmSecretNumber = data.secretNumber;
+      mmSecretNumber = data.secretNumber;
     }
-
-    if (data?.secretNumber !== undefined && data?.secretNumber !== null) {
-        mmSecretNumber = data.secretNumber;
-      
-        if (!mmPrivacyStage || mmPrivacyStage === 'warning') {
-          mmPrivacyStage = 'warning';
-        }
+  
+    // Only the host who selected screen sharing gets the privacy warning.
+    if (isHost && roomSnapshot?.shareScreen === true) {
+      mmPrivacyStage = 'warning';
+    } else {
+      mmPrivacyStage = 'visible';
     }
-
+  
     mmMessage = '';
     clearInterval(mmClock);
+  
     mastermindRender();
-
+  
     mmClock = setInterval(() => {
-    if (!mmState || mmState.phase !== 'seating') {
+      if (!mmState || mmState.phase !== 'seating') {
         clearInterval(mmClock);
         return;
-    }
-
-    const timer = document.querySelector('#mmTimer');
-    if (timer) {
+      }
+  
+      const timer = document.querySelector('#mmTimer');
+  
+      if (timer) {
         const seconds = Math.max(
-        0,
-        Math.ceil((mmState.deadline - Date.now()) / 1000)
+          0,
+          Math.ceil((mmState.deadline - Date.now()) / 1000)
         );
+  
         timer.textContent =
-        `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-    }
+          `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      }
     }, 250);
 }
+  
 
 function mastermindUpdate(data) {
   mmState = data;
@@ -53,7 +76,7 @@ function mastermindUpdate(data) {
 
 function mastermindSecret(data) {
     mmSecretNumber = data?.number ?? null;
-    mmPrivacyStage = 'warning';
+    mmPrivacyStage = mmPrivacyEnabled() ? 'warning' : 'visible';
     mastermindRender();
 }
 
@@ -132,10 +155,6 @@ function mastermindRender(animatedPlayerId = '') {
     const confirmed = !!me?.confirmed;
     const seating = mmState.phase === 'seating';
     const pending = mmState.pendingRequests || [];
-  
-    // Privacy controls are only for the host who enabled screen sharing.
-    const hostSharingScreen =
-      isHost && roomSnapshot?.shareScreen === true;
   
     const incoming = pending.filter(request => request.toId === uid);
     const outgoing = pending.some(request => request.fromId === uid);
@@ -249,12 +268,13 @@ function mastermindRender(animatedPlayerId = '') {
     const timerText =
       `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}`;
   
+    const privacyEnabled =
+      isHost && roomSnapshot?.shareScreen === true;
+  
     let secretCard = '';
   
     if (mmSecretNumber !== null && seating) {
-      if (!hostSharingScreen) {
-        // Other players, and hosts not sharing their screen,
-        // see their own number normally.
+      if (!privacyEnabled) {
         secretCard = `
           <div class="mm-secret-card">
             <span>Your secret number</span>
@@ -265,10 +285,9 @@ function mastermindRender(animatedPlayerId = '') {
       } else if (mmPrivacyStage === 'warning') {
         secretCard = `
           <div class="mm-secret-card mm-privacy-card">
-            <strong>🔒 Private number</strong>
+            <strong>🔒 Stop screen sharing first</strong>
             <p>
-              Please stop sharing your screen before viewing
-              your secret number.
+              Please stop sharing your screen before viewing your secret number.
             </p>
             <button onclick="mmPrivacyContinue()">
               Continue — show my number
@@ -280,19 +299,17 @@ function mastermindRender(animatedPlayerId = '') {
           <div class="mm-secret-card mm-privacy-card">
             <span>Your secret number</span>
             <strong>${mmSecretNumber}</strong>
-            <small>Keep it secret! Don't show other players.</small>
+            <small>Keep it secret!</small>
             <button onclick="mmPrivacyReady()">
               Ready — hide my number
             </button>
           </div>
         `;
       } else {
-        // Do not put the real number anywhere in the hidden card.
+        // Do not render the number anywhere in the hidden state.
         secretCard = `
           <div class="mm-secret-card mm-privacy-card">
-            <span>Your secret number</span>
-            <strong>••••</strong>
-            <small>Your number is hidden.</small>
+            <strong>Your number is hidden.</strong>
             <button class="secondary" onclick="mmPrivacyLookAgain()">
               Take a look again
             </button>
@@ -371,5 +388,5 @@ function mastermindRender(animatedPlayerId = '') {
         </p>
       </div>
     `);
-}
+  }
   

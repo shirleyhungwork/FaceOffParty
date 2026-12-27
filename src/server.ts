@@ -160,7 +160,8 @@ app.post('/api/rooms',auth,h(async(req:any,res:any)=>{
     gameSelectionMode,
     state:'lobby',
     players:new Map(),
-    active:Date.now()
+    active:Date.now(),
+    shareScreen: req.body?.shareScreen === true,
   };
 
   room.players.set(uid,{
@@ -211,6 +212,7 @@ const snap=(r:Room)=>({
   hostId:r.hostId,
   state:r.state,
   activeGame:r.activeGame || null,
+  shareScreen: r.shareScreen,
   players:[...r.players.values()].map(p=>({
     id:p.id,
     name:p.name,
