@@ -155,31 +155,38 @@ export function createRedLightRunGame({
 
   function schedulePhase(room: Room, s: RLRState) {
     if (s.finished) return;
-
+  
     let delay: number;
-
+  
     if (s.phase === 'green') {
-    // 80% chance of turning within 1–3 seconds.
-    // 20% chance of a longer 3–5 second green-light period.
-    const shortInterval = randomInt(10) < 8;
-
-    delay = shortInterval
-        ? 1000 + randomInt(2000)
-        : 3000 + randomInt(2000);
+      const elapsed = Date.now() - s.startedAt;
+  
+      if (elapsed < 30_000) {
+        // First 30 seconds: always 3–5 seconds.
+        delay = 3000 + randomInt(2000);
+      } else {
+        // Afterwards: 80% chance of 1–3 seconds,
+        // 20% chance of 3–5 seconds.
+        const shortInterval = randomInt(10) < 8;
+  
+        delay = shortInterval
+          ? 1000 + randomInt(2000)
+          : 3000 + randomInt(2000);
+      }
     } else {
-    // Keep the red-light period between 1.2 and 2.4 seconds.
-    delay = 1200 + randomInt(1200);
+      // Red light: 1.2–2.4 seconds.
+      delay = 1200 + randomInt(1200);
     }
-
+  
     s.phaseTimer = setTimeout(() => {
       if (states.get(room) !== s || s.finished) return;
-
+  
       s.phase = s.phase === 'green' ? 'red' : 'green';
-
+  
       push(room, s);
       schedulePhase(room, s);
     }, delay);
-  }
+    }
 
   function getResumeSnapshot(room: Room) {
     const s = states.get(room);
