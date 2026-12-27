@@ -1,5 +1,7 @@
 'use strict';
 let faState=null,faCanvas=null,faCtx=null,faDrawing=false,faTurnTimer=null,faMyRole=null,faWord=null,faTurnId=0,faLastPoint=null,faRevealData=null;
+let faPrivacyStage = 'warning';
+let faPendingSecret = null;
 const FA_COLORS = [
   '#e53935', // Red
   '#1e88e5', // Blue
@@ -61,26 +63,92 @@ function faRestoreStrokes(strokes){
 function faStart(data){faState={phase:'drawing',round:1,totalRounds:3,activePlayerId:'',players:data.players||[],eligible:[],tieBreak:false};faMyRole=null;faWord=null;show(`<div class="fa-shell"><h1>🎨 Fake Artist</h1><div class="fa-status fa-top-note" id="faMessage">Your role is being assigned…</div><div id="faRole" class="fa-role">Please wait for your secret role.</div><div class="fa-board-wrap"><canvas id="faBoard" width="1200" height="780"></canvas></div><div id="faControls"></div><div id="faPlayers" class="fa-players"></div></div>`);faCanvas=document.querySelector('#faBoard');faCtx=faCanvas.getContext('2d');faCanvas.addEventListener('pointerdown',faPointerDown);faCanvas.addEventListener('pointermove',faPointerMove);faCanvas.addEventListener('pointerup',faPointerUp);faCanvas.addEventListener('pointercancel',faPointerUp);}
 
 
-function faRole(data){
-  faMyRole=data.role;
-  faWord=data.word;
+function faRole(data) {
+  const changed =
+    !faPendingSecret ||
+    faPendingSecret.role !== data.role ||
+    faPendingSecret.word !== data.word;
 
-  const el=document.querySelector('#faRole');
+  faMyRole = data.role;
+  faWord = data.word;
+  faPendingSecret = {
+    role: data.role,
+    word: data.word
+  };
 
-  if(el){
-    el.innerHTML=data.role==='fake'
-      ? '<strong>You are the Fake Artist!</strong><br>You do not know the secret word. Blend in!'
-      : data.role==='provider'
-        ? `<strong>You are the Answer Provider.</strong><br>Secret word: <b>${esc(data.word)}</b>`
-        : `<strong>You are a Real Artist!</strong><br>Secret word: <b>${esc(data.word)}</b>`;
+  if (changed) {
+    faPrivacyStage = 'warning';
+  }
+
+  faRenderSecret();
+}
+
+function faPrivacyContinue() {
+  faPrivacyStage = 'viewing';
+  faRenderSecret();
+}
+
+function faPrivacyReady() {
+  faPrivacyStage = 'masked';
+  faRenderSecret();
+}
+
+function faPrivacyLookAgain() {
+  faPrivacyStage = 'viewing';
+  faRenderSecret();
+}
+
+function faRenderSecret() {
+  const el = document.querySelector('#faRole');
+  if (!el || !faPendingSecret) return;
+
+  const { role, word } = faPendingSecret;
+
+  const secretContent = role === 'fake'
+    ? '<strong>You are the Fake Artist!</strong><br>You do not know the secret word. Blend in!'
+    : role === 'provider'
+      ? `<strong>You are the Answer Provider.</strong><br>Secret word: <b>${esc(word)}</b>`
+      : `<strong>You are a Real Artist.</strong><br>Secret word: <b>${esc(word)}</b>`;
+
+  if (faPrivacyStage === 'warning') {
+    el.innerHTML = `
+      <div class="fa-privacy">
+        <h3>🔒 Protect your secret!</h3>
+        <p>
+          If you are sharing your screen, stop sharing before continuing.
+          Other players must not see your role or secret word.
+        </p>
+        <button onclick="faPrivacyContinue()">
+          Continue — show my secret
+        </button>
+      </div>
+    `;
+  } else if (faPrivacyStage === 'viewing') {
+    el.innerHTML = `
+      <div class="fa-private-content">
+        ${secretContent}
+        <button onclick="faPrivacyReady()">
+          ✓ Ready — hide my secret
+        </button>
+      </div>
+    `;
+  } else {
+    el.innerHTML = `
+      <div class="fa-private-content">
+        <strong>🔒 Your role and secret are hidden</strong>
+        <button onclick="faPrivacyLookAgain()">
+          👁 Take a look again
+        </button>
+      </div>
+    `;
   }
 
   faMessage(
-    data.role==='fake'
+    role === 'fake'
       ? 'Your role: Fake Artist. Draw along without knowing the word.'
-      : data.role==='provider'
+      : role === 'provider'
         ? 'Your role: Answer Provider. Draw one line to help set the example.'
-        : `Your role: Real Artist. Draw the secret word: <b>${esc(data.word)}</b>`
+        : 'Your role: Real Artist. Draw the secret word.'
   );
 }
 

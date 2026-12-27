@@ -212,3 +212,16 @@
     opacity: .75;
     font-size: 12px;
   }
+
+
+  .mm-secret-card button,
+  .mm-secret-card .mm-privacy-button {
+    margin-top: 10px;
+    width: 100%;
+  }
+  
+  .mm-blurred {
+    filter: blur(9px);
+    user-select: none;
+    transition: filter .2s ease;
+  }

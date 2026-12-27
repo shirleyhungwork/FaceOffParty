@@ -78,3 +78,29 @@
   outline: 2px solid #a78bfa;
   border-color: #a78bfa;
 }
+
+
+.fa-privacy,
+.fa-private-content {
+  padding: 18px;
+  margin: 12px auto;
+  border: 2px solid var(--ac, #a855f7);
+  border-radius: 18px;
+  background: var(--panel, rgba(128,128,128,.12));
+  text-align: center;
+}
+
+.fa-privacy h3 {
+  margin-top: 0;
+}
+
+.fa-privacy button,
+.fa-private-content button {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin: 16px auto 0;
+  padding: 12px;
+  border-radius: 14px;
+  font-weight: 700;
+}

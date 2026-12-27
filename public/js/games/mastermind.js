@@ -5,6 +5,8 @@ let mmState = null;
 let mmClock = null;
 let mmMessage = '';
 let mmSecretNumber = null;
+let mmPrivacyStage = 'warning';
+// warning → viewing → masked
 
 function mastermindStart(data) {
     mmState = data;
@@ -12,6 +14,14 @@ function mastermindStart(data) {
     // Preserve the private number if it arrived before the start event.
     if (data?.secretNumber !== undefined && data?.secretNumber !== null) {
         mmSecretNumber = data.secretNumber;
+    }
+
+    if (data?.secretNumber !== undefined && data?.secretNumber !== null) {
+        mmSecretNumber = data.secretNumber;
+      
+        if (!mmPrivacyStage || mmPrivacyStage === 'warning') {
+          mmPrivacyStage = 'warning';
+        }
     }
 
     mmMessage = '';
@@ -43,6 +53,22 @@ function mastermindUpdate(data) {
 
 function mastermindSecret(data) {
     mmSecretNumber = data?.number ?? null;
+    mmPrivacyStage = 'warning';
+    mastermindRender();
+}
+
+function mmPrivacyContinue() {
+    mmPrivacyStage = 'viewing';
+    mastermindRender();
+}
+
+function mmPrivacyReady() {
+    mmPrivacyStage = 'masked';
+    mastermindRender();
+}
+
+function mmPrivacyLookAgain() {
+    mmPrivacyStage = 'viewing';
     mastermindRender();
 }
 
@@ -96,206 +122,238 @@ function mmConfirmSeat() {
   mmSend('confirm');
 }
 
+
 function mastermindRender(animatedPlayerId = '') {
-  if (!mmState) return;
-
-  const me = mmState.players.find(p => p.id === uid);
-  const mySeat = me?.seat ?? null;
-  const confirmed = !!me?.confirmed;
-  const seating = mmState.phase === 'seating';
-  const pending = mmState.pendingRequests || [];
-
-  const incoming = pending.filter(request => request.toId === uid);
-  const outgoing = pending.some(request => request.fromId === uid);
-
-  const busy = pending.some(
-    request => request.fromId === uid || request.toId === uid
-  );
-
-  const playersBySeat = new Map(
-    mmState.players
-      .filter(p => p.seat !== null)
-      .map(p => [p.seat, p])
-  );
-
-  const seats = Array.from(
-    { length: mmState.playerCount },
-    (_, index) => index + 1
-  ).map(seat => {
-    const player = playersBySeat.get(seat);
-    const isMine = player?.id === uid;
-    const canChoose = seating && !player && !confirmed;
-    const canRequest = seating &&
-      player &&
-      !isMine &&
-      mySeat !== null &&
-      !busy;
-
-    return `
-      <div class="mm-seat ${
-        isMine ? 'mine' : ''
-      } ${
-        player?.confirmed ? 'confirmed' : ''
-      } ${
-        player?.id === animatedPlayerId ? 'mm-reveal' : ''
-      }">
-        <div class="mm-seat-number">#${seat}</div>
-
-        ${
-          player
-            ? `
-              <div class="mm-player">
-                ${jellyAvatar(player, 0, mmState.players)}
-                <strong>${esc(player.name)}</strong>
-              </div>
-              <div class="mm-seat-status">
+    if (!mmState) return;
+  
+    const me = mmState.players.find(p => p.id === uid);
+    const mySeat = me?.seat ?? null;
+    const confirmed = !!me?.confirmed;
+    const seating = mmState.phase === 'seating';
+    const pending = mmState.pendingRequests || [];
+  
+    const incoming = pending.filter(request => request.toId === uid);
+    const outgoing = pending.some(request => request.fromId === uid);
+  
+    const busy = pending.some(
+      request => request.fromId === uid || request.toId === uid
+    );
+  
+    const playersBySeat = new Map(
+      mmState.players
+        .filter(p => p.seat !== null)
+        .map(p => [p.seat, p])
+    );
+  
+    const seats = Array.from(
+      { length: mmState.playerCount },
+      (_, index) => index + 1
+    ).map(seat => {
+      const player = playersBySeat.get(seat);
+      const isMine = player?.id === uid;
+      const canChoose = seating && !player && !confirmed;
+      const canRequest = seating &&
+        player &&
+        !isMine &&
+        mySeat !== null &&
+        !busy;
+  
+      return `
+        <div class="mm-seat ${
+          isMine ? 'mine' : ''
+        } ${
+          player?.confirmed ? 'confirmed' : ''
+        } ${
+          player?.id === animatedPlayerId ? 'mm-reveal' : ''
+        }">
+          <div class="mm-seat-number">#${seat}</div>
+          ${
+            player
+              ? `
+                <div class="mm-player">
+                  ${jellyAvatar(player, 0, mmState.players)}
+                  <strong>${esc(player.name)}</strong>
+                </div>
+                <div class="mm-seat-status">
+                  ${
+                    player.revealed
+                      ? `<span class="mm-secret-number">${player.number}</span>`
+                      : player.confirmed
+                        ? '✓ Confirmed'
+                        : 'Choosing...'
+                  }
+                </div>
                 ${
-                  player.revealed
-                    ? `<span class="mm-secret-number">${player.number}</span>`
-                    : player.confirmed
-                      ? '✓ Confirmed'
-                      : 'Choosing...'
+                  canRequest
+                    ? `<button class="secondary mm-small"
+                        onclick="mmRequestSwap('${esc(player.id)}')">
+                        Request swap
+                      </button>`
+                    : ''
                 }
-              </div>
-              ${
-                canRequest
-                  ? `<button class="secondary mm-small"
-                      onclick="mmRequestSwap('${esc(player.id)}')">
-                      Request swap
-                    </button>`
-                  : ''
-              }
-            `
-            : `
-              <div class="mm-empty">Open seat</div>
-              ${
-                canChoose
-                  ? `<button class="mm-small"
-                      onclick="mmChooseSeat(${seat})">
-                      Sit here
-                    </button>`
-                  : ''
-              }
-            `
-        }
-      </div>
-    `;
-  }).join('');
-
-  const incomingHtml = incoming.map(request => {
-    const sender = mmState.players.find(p => p.id === request.fromId);
-
-    return `
-      <div class="mm-request">
-        <strong>${esc(sender?.name || 'Player')}</strong>
-        wants to swap seats with you.
-        <div class="mm-request-actions">
-          <button onclick="mmRespondSwap('${request.id}', true)">
-            Accept swap
-          </button>
-          <button class="secondary"
-            onclick="mmRespondSwap('${request.id}', false)">
-            Decline
-          </button>
+              `
+              : `
+                <div class="mm-empty">Open seat</div>
+                ${
+                  canChoose
+                    ? `<button class="mm-small"
+                        onclick="mmChooseSeat(${seat})">
+                        Sit here
+                      </button>`
+                    : ''
+                }
+              `
+          }
         </div>
+      `;
+    }).join('');
+  
+    const incomingHtml = incoming.map(request => {
+      const sender = mmState.players.find(p => p.id === request.fromId);
+  
+      return `
+        <div class="mm-request">
+          <strong>${esc(sender?.name || 'Player')}</strong>
+          wants to swap seats with you.
+          <div class="mm-request-actions">
+            <button onclick="mmRespondSwap('${request.id}', true)">
+              Accept swap
+            </button>
+            <button class="secondary"
+              onclick="mmRespondSwap('${request.id}', false)">
+              Decline
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  
+    const myStatus = !me
+      ? 'You are not part of this game.'
+      : mySeat === null
+        ? 'Choose an open seat on the shared board.'
+        : confirmed
+          ? `You are confirmed in seat #${mySeat}.`
+          : `You are sitting in seat #${mySeat}. Confirm when ready.`;
+  
+    const timer = Math.max(
+      0,
+      Math.ceil((mmState.deadline - Date.now()) / 1000)
+    );
+  
+    const timerText =
+      `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}`;
+  
+    let secretCard = '';
+  
+    if (mmSecretNumber !== null && seating) {
+      if (mmPrivacyStage === 'warning') {
+        secretCard = `
+          <div class="mm-secret-card mm-privacy-card">
+            <strong>🔒 Private number</strong>
+            <p>
+              Before viewing your secret number, stop sharing your screen
+              so other players cannot see it.
+            </p>
+            <button onclick="mmPrivacyContinue()">
+              Continue — show my number
+            </button>
+          </div>
+        `;
+      } else if (mmPrivacyStage === 'viewing') {
+        secretCard = `
+          <div class="mm-secret-card mm-privacy-card">
+            <span>Your secret number</span>
+            <strong>${mmSecretNumber}</strong>
+            <small>Keep it secret! Don't show other players.</small>
+            <button onclick="mmPrivacyReady()">
+              Ready — hide my number
+            </button>
+          </div>
+        `;
+      } else {
+        secretCard = `
+          <div class="mm-secret-card mm-privacy-card">
+            <span>Your secret number</span>
+            <strong class="mm-blurred-secret">${mmSecretNumber}</strong>
+            <small>Your number is hidden.</small>
+            <button class="secondary" onclick="mmPrivacyLookAgain()">
+              Take a look again
+            </button>
+          </div>
+        `;
+      }
+    }
+  
+    show(`
+      <div class="mm-shell">
+        <div class="big">🧠</div>
+        <h1>Master Mind</h1>
+  
+        <p class="mm-subtitle">
+          Guess your position from lowest to highest.
+          Everyone has a unique secret number.
+        </p>
+  
+        <div class="mm-timer-panel">
+          <span>
+            ${seating ? 'Time to choose your seat' : 'Revealing numbers'}
+          </span>
+          <strong id="mmTimer">${seating ? timerText : '—'}</strong>
+        </div>
+  
+        <p class="mm-message">${esc(mmMessage || myStatus)}</p>
+  
+        ${secretCard}
+  
+        ${incomingHtml}
+  
+        <div class="mm-board">
+          ${seats}
+        </div>
+  
+        ${
+          seating && mySeat !== null && !confirmed
+            ? `<button class="mm-confirm"
+                onclick="mmConfirmSeat()">
+                Confirm my seat ✓
+              </button>`
+            : ''
+        }
+  
+        ${
+          seating && confirmed
+            ? `<p class="mm-confirmed-note">
+                Your seat is locked. An accepted swap will unlock both seats.
+              </p>`
+            : ''
+        }
+  
+        ${
+          seating && outgoing
+            ? '<p class="muted">Your swap request is waiting for a response.</p>'
+            : ''
+        }
+  
+        ${
+          mmState.phase === 'revealing'
+            ? `<p class="mm-reveal-status">
+                Revealed ${mmState.revealedCount || 0}
+                of ${mmState.playerCount} numbers
+              </p>`
+            : ''
+        }
+  
+        ${
+          mmState.phase === 'finished'
+            ? '<p>All numbers have been revealed!</p>'
+            : ''
+        }
+  
+        <p class="muted">
+          Correct seat = 1 point. Incorrect seat = 0 points.
+        </p>
       </div>
-    `;
-  }).join('');
-
-  const myStatus = !me
-    ? 'You are not part of this game.'
-    : mySeat === null
-      ? 'Choose an open seat on the shared board.'
-      : confirmed
-        ? `You are confirmed in seat #${mySeat}.`
-        : `You are sitting in seat #${mySeat}. Confirm when ready.`;
-
-  const timer = Math.max(
-    0,
-    Math.ceil((mmState.deadline - Date.now()) / 1000)
-  );
-
-  const timerText =
-    `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}`;
-
-  show(`
-    <div class="mm-shell">
-      <div class="big">🧠</div>
-      <h1>Master Mind</h1>
-
-      <p class="mm-subtitle">
-        Guess your position from lowest to highest.
-        Everyone has a unique secret number.
-      </p>
-
-      <div class="mm-timer-panel">
-        <span>
-          ${seating ? 'Time to choose your seat' : 'Revealing numbers'}
-        </span>
-        <strong id="mmTimer">${seating ? timerText : '—'}</strong>
-      </div>
-
-      <p class="mm-message">${esc(mmMessage || myStatus)}</p>
-
-      ${
-        mmSecretNumber !== null && mmState.phase === 'seating'
-          ? `
-            <div class="mm-secret-card">
-              <span>Your secret number</span>
-              <strong>${mmSecretNumber}</strong>
-              <small>Keep it secret! Don't show other players.</small>
-            </div>
-          `
-          : ''
-      }
-
-      ${incomingHtml}
-
-      <div class="mm-board">
-        ${seats}
-      </div>
-
-      ${
-        seating && mySeat !== null && !confirmed
-          ? `<button class="mm-confirm"
-              onclick="mmConfirmSeat()">
-              Confirm my seat ✓
-            </button>`
-          : ''
-      }
-
-      ${
-        seating && confirmed
-          ? `<p class="mm-confirmed-note">
-              Your seat is locked. An accepted swap will unlock both seats.
-            </p>`
-          : ''
-      }
-
-      ${
-        seating && outgoing
-          ? '<p class="muted">Your swap request is waiting for a response.</p>'
-          : ''
-      }
-
-      ${
-        mmState.phase === 'revealing'
-          ? `<p class="mm-reveal-status">
-              Revealed ${mmState.revealedCount || 0}
-              of ${mmState.playerCount} numbers
-            </p>`
-          : ''
-      }
-
-      ${
-        mmState.phase === 'finished'
-          ? '<p>All numbers have been revealed!</p>'
-          : ''
-      }
-
-      <p class="muted">
-        Correct seat = 1 point. Incorrect seat = 0 points.
-      </p>
-    </div>
-  `);
+    `);
 }
+  
