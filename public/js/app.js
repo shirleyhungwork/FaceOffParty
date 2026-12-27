@@ -1,4 +1,45 @@
 'use strict';
+
+/* Prevent accidental browser zoom on desktop.
+Mobile zoom and mobile gestures remain unchanged. */
+if (window.matchMedia('(min-width: 701px)').matches) {
+  // Prevent Ctrl + mouse wheel and trackpad pinch zoom.
+  window.addEventListener('wheel', event => {
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+    }
+  }, { passive: false, capture: true });
+
+  // Prevent accidental Ctrl/Cmd + Plus, Minus or 0 zoom shortcuts.
+  window.addEventListener('keydown', event => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+
+    const key = event.key;
+
+    if (
+      key === '+' ||
+      key === '-' ||
+      key === '=' ||
+      key === '0' ||
+      key === '_' ||
+      event.code === 'NumpadAdd' ||
+      event.code === 'NumpadSubtract'
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+
+  // Prevent Safari trackpad gesture zoom.
+  window.addEventListener('gesturestart', event => {
+    event.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('gesturechange', event => {
+    event.preventDefault();
+  }, { passive: false });
+}
+  
 const $=s=>document.querySelector(s),ui=$('#ui');
 const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run',mastermind:'Master Mind'};
 const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦',mastermind:'🧠'};
