@@ -231,7 +231,8 @@ export function createRedLightRunGame({
 
     runner.lastFoot = foot;
     runner.lastStepAt = Date.now();
-    runner.progress = Math.min(100, runner.progress + 4);
+    // 8.5% per alternating footstep: approximately 12 steps to finish.
+    runner.progress = Math.min(100, runner.progress + 8.5);
 
     if (runner.progress >= 100) {
       runner.finishedAt = Date.now();

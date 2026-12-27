@@ -7,9 +7,13 @@ let rlrMessage = '';
 
 function redLightRunStart(data) {
   rlrState = data;
-  rlrMessage = 'Green light! Start running!';
+  rlrMessage = 'Green light! Move towards the catcher!';
 
   clearInterval(rlrTimer);
+
+  document.removeEventListener('keydown', redLightRunKeydown);
+  document.addEventListener('keydown', redLightRunKeydown);
+
   rlrTimer = setInterval(redLightRunRenderClock, 250);
 
   redLightRunRender();
@@ -27,7 +31,7 @@ function redLightRunUpdate(data) {
 
 function redLightRunCaught(data) {
   if (String(data?.playerId) === String(uid)) {
-    rlrMessage = '🚨 Caught! Back to the starting line!';
+    rlrMessage = '🚨 Caught! You have been sent back!';
   } else {
     rlrMessage = `${data?.name || 'A player'} was caught!`;
   }
@@ -36,7 +40,7 @@ function redLightRunCaught(data) {
 }
 
 function redLightRunError(data) {
-  rlrMessage = data?.message || 'Movement was not accepted.';
+  rlrMessage = data?.message || 'Alternate your feet!';
   redLightRunRender();
 }
 
@@ -55,9 +59,34 @@ function redLightRunStep(foot) {
   });
 }
 
+/* Laptop keyboard support:
+   Left arrow = left foot
+   Right arrow = right foot
+*/
+function redLightRunKeydown(event) {
+  if (!rlrState || rlrState.phase !== 'green') return;
+
+  if (
+    event.target instanceof HTMLElement &&
+    (
+      event.target.isContentEditable ||
+      ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)
+    )
+  ) {
+    return;
+  }
+
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    redLightRunStep('left');
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    redLightRunStep('right');
+  }
+}
+
 function redLightRunRenderClock() {
   const timer = document.querySelector('#rlrTimer');
-
   if (!timer || !rlrState) return;
 
   const seconds = Math.max(
@@ -73,83 +102,75 @@ function redLightRunRenderClock() {
 }
 
 /*
- * Render every player inside one shared arena.
- * Progress determines horizontal position:
- * 0% = starting area
- * 100% = finish line
+ * Circular arena:
+ * - Catcher remains in the centre.
+ * - Players start around the outside.
+ * - Progress moves players towards the centre.
+ * - Finished players stay close to the catcher.
  */
 function redLightRunRenderArena(players, isRed) {
-  const rowHeight = 66;
-  const arenaHeight = Math.max(
-    230,
-    110 + players.length * rowHeight
-  );
+  const count = players.length;
 
-  const runnerMarkers = players.map((p, index) => {
+  const markers = players.map((p, index) => {
+    const angle = (-90 + (360 / Math.max(count, 1)) * index)
+      * Math.PI / 180;
+
     const progress = Math.max(
       0,
       Math.min(100, Number(p.progress) || 0)
     );
 
-    // Keep players inside the field, between the catcher
-    // and the finish line.
-    const left = 12 + progress * 0.76;
-    const top = 55 + index * rowHeight;
+    // Start near the outer ring, move towards the catcher.
+    const radius = 39 - (progress * 0.29);
+
+    const left = 50 + Math.cos(angle) * radius;
+    const top = 50 + Math.sin(angle) * radius;
 
     const isMe = String(p.id) === String(uid);
+    const isOffline = p.missed || p.online === false;
 
     const avatar = typeof jellyAvatar === 'function'
       ? jellyAvatar(p, 0, players)
       : `<span class="rlr-avatar-fallback">🫧</span>`;
-
-    let status = '';
-
-    if (p.finished) {
-      status = `🏁 #${p.finishOrder || ''}`;
-    } else if (p.missed || p.online === false) {
-      status = 'Offline';
-    } else {
-      status = `${Math.round(progress)}%`;
-    }
 
     return `
       <div
         class="rlr-player-marker
           ${isMe ? 'mine' : ''}
           ${p.finished ? 'finished' : ''}
-          ${p.missed || p.online === false ? 'offline' : ''}"
+          ${isOffline ? 'offline' : ''}"
         style="
           left:${left}%;
-          top:${top}px;
+          top:${top}%;
           --rlr-player-index:${index};
         "
-        aria-label="${esc(p.name)} ${status}">
+        aria-label="${esc(p.name || 'Player')}">
 
         <div class="rlr-player-avatar">
-          ${p.finished
-            ? '<span class="rlr-finished-avatar">🏁</span>'
-            : avatar}
+          ${avatar}
         </div>
 
         <span class="rlr-player-name">
           ${esc(p.name || 'Player')}
         </span>
 
-        <span class="rlr-player-status">
-          ${status}
-        </span>
+        ${p.finished
+          ? `<span class="rlr-player-status">🏆 #${p.finishOrder || ''}</span>`
+          : isOffline
+            ? '<span class="rlr-player-status">Offline</span>'
+            : `<span class="rlr-player-status">${Math.round(progress)}%</span>`
+        }
       </div>
     `;
   }).join('');
 
   return `
-    <div
-      class="rlr-arena ${isRed ? 'watching' : 'running'}"
-      style="--rlr-arena-height:${arenaHeight}px">
+    <div class="rlr-arena ${isRed ? 'watching' : 'running'}">
 
-      <div class="rlr-field-decoration rlr-decoration-one"></div>
-      <div class="rlr-field-decoration rlr-decoration-two"></div>
-      <div class="rlr-field-decoration rlr-decoration-three"></div>
+      <div class="rlr-field-decoration rlr-decoration-one">✦</div>
+      <div class="rlr-field-decoration rlr-decoration-two">✿</div>
+      <div class="rlr-field-decoration rlr-decoration-three">✦</div>
+      <div class="rlr-field-decoration rlr-decoration-four">✿</div>
 
       <div class="rlr-catcher">
         <span class="rlr-catcher-eyes">
@@ -158,18 +179,14 @@ function redLightRunRenderArena(players, isRed) {
         <strong>${isRed ? 'I SEE YOU!' : 'CATCHER'}</strong>
       </div>
 
-      <div class="rlr-finish-line">
-        <span class="rlr-finish-stripe"></span>
-        <strong>🏁 FINISH</strong>
-      </div>
-
-      <div class="rlr-start-line">
-        START
-      </div>
-
       <div class="rlr-player-layer">
-        ${runnerMarkers}
+        ${markers}
       </div>
+
+      <div class="rlr-arena-caption">
+        ${isRed ? 'STOP MOVING!' : 'REACH THE CATCHER!'}
+      </div>
+
     </div>
   `;
 }
@@ -227,22 +244,24 @@ function redLightRunRender() {
       <div class="rlr-controls">
         <button
           class="rlr-foot"
+          aria-label="Left foot"
           onclick="redLightRunStep('left')"
           ${canMove ? '' : 'disabled'}>
-          ◀ LEFT FOOT
+          ◀
         </button>
 
         <button
           class="rlr-foot"
+          aria-label="Right foot"
           onclick="redLightRunStep('right')"
           ${canMove ? '' : 'disabled'}>
-          RIGHT FOOT ▶
+          ➡️
         </button>
       </div>
 
       <p class="rlr-hint">
-        Alternate left and right taps to run.
-        Stop immediately when the light turns red!
+        Tap ◀ and ➡️ alternately, or use your keyboard arrow keys.
+        Stop immediately when the catcher turns!
       </p>
 
     </div>
@@ -253,6 +272,7 @@ function redLightRunRender() {
 
 function redLightRunStop() {
   clearInterval(rlrTimer);
+  document.removeEventListener('keydown', redLightRunKeydown);
 
   rlrTimer = null;
   rlrState = null;
