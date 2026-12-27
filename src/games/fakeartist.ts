@@ -67,7 +67,7 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
     emit(room, 'fakeartist:start', {
       players: publicPlayers(room),
       round: 1,
-      totalRounds: 3
+      totalRounds: 2
     });
 
     for (const p of room.players.values()) {
@@ -133,13 +133,13 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
 	  }
 
 	  if(s.turnIndex>=s.order.length){
-		if(!s.tieBreak&&s.round<3){
+		if(!s.tieBreak&&s.round<2){
 		  s.round++;
 		  s.turnIndex=0;
 
 		  emit(room,'fakeartist:round',{
 			round:s.round,
-			total:3
+			total:2
 		  });
 
 		  startTurn(room);
@@ -603,7 +603,7 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
     emit(room, 'fakeartist:start', {
       players: publicPlayers(room),
       round: 1,
-      totalRounds: 3
+      totalRounds: 2
     });
 
     // Host gets 60 seconds to enter the actual secret word.
