@@ -326,6 +326,7 @@ function connectSocket(onConnected){
   socket.on('fakeartist:judge',data=>fakeArtistJudge(data));
   socket.on('fakeartist:reveal',data=>fakeArtistReveal(data));
   socket.on('fakeartist:error',data=>fakeArtistError(data));
+  socket.on('fakeartist:guess-submitted', data => faGuessSubmitted(data));
 
   socket.on('balloonblast:start',balloonBlastStart);
   socket.on('balloonblast:update',balloonBlastUpdate);

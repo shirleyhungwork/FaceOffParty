@@ -410,6 +410,10 @@ export function createFakeArtistGame({ io, sleep, randomInt, points }: { io: IO;
     s.guessSubmitted = true;
     s.phase = 'judging';
 
+    emit(room, 'fakeartist:guess-submitted', {
+      guess
+    });
+
     const provider = player(room, s.providerId);
 
     if (provider?.sock) {

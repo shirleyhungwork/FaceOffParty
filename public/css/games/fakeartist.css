@@ -113,3 +113,12 @@
   background: #f1edff;
   text-align: center;
 }
+
+
+/* Taller drawing board */
+.fa-board-wrap canvas {
+  width: 100%;
+  height: auto !important;
+  aspect-ratio: 6 / 5;
+  object-fit: contain;
+}

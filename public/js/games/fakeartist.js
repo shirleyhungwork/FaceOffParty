@@ -124,16 +124,48 @@ function faRestoreStrokes(strokes){
   });
 }
 
-function faStart(data){
-  faState={phase:'drawing',round:1,totalRounds:3,activePlayerId:'',players:data.players||[],eligible:[],tieBreak:false};
-  faMyRole=null;
-  faWord=null;
+
+function faStart(data) {
+  faState = {
+    phase: 'drawing',
+    round: 1,
+    totalRounds: 2,
+    activePlayerId: '',
+    players: data.players || [],
+    eligible: [],
+    tieBreak: false
+  };
+
+  faMyRole = null;
+  faWord = null;
   faPendingSecret = null;
   faPrivacyStage = 'visible';
-  
-  show(`<div class="fa-shell"><h1>🎨 Fake Artist</h1><div class="fa-status fa-top-note" id="faMessage">Your role is being assigned…</div><div id="faRole" class="fa-role">Please wait for your secret role.</div><div class="fa-board-wrap"><canvas id="faBoard" width="1200" height="780"></canvas></div><div id="faControls"></div><div id="faPlayers" class="fa-players"></div></div>`);faCanvas=document.querySelector('#faBoard');faCtx=faCanvas.getContext('2d');faCanvas.addEventListener('pointerdown',faPointerDown);faCanvas.addEventListener('pointermove',faPointerMove);faCanvas.addEventListener('pointerup',faPointerUp);faCanvas.addEventListener('pointercancel',faPointerUp);
-}
 
+  show(`
+    <div class="fa-shell">
+      <h1>🎨 Fake Artist</h1>
+      <div class="fa-status fa-top-note" id="faMessage">
+        Your role is being assigned…
+      </div>
+      <div id="faRole" class="fa-role">
+        Please wait for your secret role.
+      </div>
+      <div class="fa-board-wrap">
+        <canvas id="faBoard" width="1200" height="1000"></canvas>
+      </div>
+      <div id="faControls"></div>
+      <div id="faPlayers" class="fa-players"></div>
+    </div>
+  `);
+
+  faCanvas = document.querySelector('#faBoard');
+  faCtx = faCanvas.getContext('2d');
+
+  faCanvas.addEventListener('pointerdown', faPointerDown);
+  faCanvas.addEventListener('pointermove', faPointerMove);
+  faCanvas.addEventListener('pointerup', faPointerUp);
+  faCanvas.addEventListener('pointercancel', faPointerUp);
+}
 
 
 function faRole(data) {
@@ -153,77 +185,33 @@ function faRole(data) {
 }
 
 
-function faPrivacyContinue() {
-  faPrivacyStage = 'viewing';
-  faRenderSecret();
-}
+function faUpdate(data) {
+  faState = { ...(faState || {}), ...data };
 
-function faPrivacyReady() {
-  faPrivacyStage = 'masked';
-  faRenderSecret();
-}
-
-function faPrivacyLookAgain() {
-  faPrivacyStage = 'viewing';
-  faRenderSecret();
-}
-
-function faRenderSecret() {
-  const el = document.querySelector('#faRole');
-  if (!el || !faPendingSecret) return;
-
-  const { role, word } = faPendingSecret;
-
-  const secretContent = role === 'fake'
-    ? '<strong>You are the Fake Artist!</strong><br>You do not know the secret word. Blend in!'
-    : role === 'provider'
-      ? `<strong>You are the Answer Provider.</strong><br>Secret word: <b>${esc(word)}</b>`
-      : `<strong>You are a Real Artist.</strong><br>Secret word: <b>${esc(word)}</b>`;
-
-  if (faPrivacyStage === 'warning') {
-    el.innerHTML = `
-      <div class="fa-privacy">
-        <h3>🔒 Protect your secret!</h3>
-        <p>
-          If you are sharing your screen, stop sharing before continuing.
-          Other players must not see your role or secret word.
-        </p>
-        <button onclick="faPrivacyContinue()">
-          Continue — show my secret
-        </button>
-      </div>
-    `;
-  } else if (faPrivacyStage === 'viewing') {
-    el.innerHTML = `
-      <div class="fa-private-content">
-        ${secretContent}
-        <button onclick="faPrivacyReady()">
-          ✓ Ready — hide my secret
-        </button>
-      </div>
-    `;
-  } else {
-    el.innerHTML = `
-      <div class="fa-private-content">
-        <strong>🔒 Your role and secret are hidden</strong>
-        <button onclick="faPrivacyLookAgain()">
-          👁 Take a look again
-        </button>
-      </div>
-    `;
+  if (
+    data?.role &&
+    (
+      !faPendingSecret ||
+      faPendingSecret.role !== data.role ||
+      faPendingSecret.word !== data.word
+    )
+  ) {
+    faRole({
+      role: data.role,
+      word: data.word
+    });
   }
 
-  faMessage(
-    role === 'fake'
-      ? 'Your role: Fake Artist. Draw along without knowing the word.'
-      : role === 'provider'
-        ? 'Your role: Answer Provider. Draw one line to help set the example.'
-        : 'Your role: Real Artist. Draw the secret word.'
-  );
+  faRenderPlayers();
 }
 
-
-function faUpdate(data){faState={...(faState||{}),...data};if(data?.role&&(!faMyRole||faMyRole!==data.role))faRole({role:data.role,word:data.word});faRenderPlayers();}
+function faGuessSubmitted(data) {
+  faMessage(`
+    The Fake Artist guessed:
+    <strong>${esc(data.guess)}</strong>.
+    Waiting for the Answer Provider to judge.
+  `);
+}
 
 function faRenderPlayers() {
   const el=document.querySelector('#faPlayers');
@@ -259,7 +247,7 @@ function faTurn(data){
 
   faMessage(`
     ${jellyAvatar(activePlayer,0,faState.players)}
-    ${faState.tieBreak?'Tie-break drawing':'Round '+data.round+' of 3'}
+    ${faState.tieBreak?'Tie-break drawing':'Round '+data.round+' of 2'}
     · ${
       me
         ? 'Your turn — draw one continuous line!'
