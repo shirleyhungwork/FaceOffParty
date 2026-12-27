@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -331,6 +331,11 @@ function connectSocket(onConnected){
   socket.on('balloonblast:guess-result',balloonBlastGuessResult);
   socket.on('balloonblast:pop',balloonBlastPop);
   socket.on('balloonblast:error', data => balloonBlastError(data));
+
+  socket.on('redlightrun:start', redLightRunStart);
+  socket.on('redlightrun:update', redLightRunUpdate);
+  socket.on('redlightrun:caught', redLightRunCaught);
+  socket.on('redlightrun:error', redLightRunError);
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
@@ -1039,6 +1044,10 @@ function restoreGameSnapshot(game,snapshot){
 
     case 'tab7':
       tab7Update(snapshot);
+      return true;
+
+    case 'redlightrun':
+      redLightRunStart(snapshot);
       return true;
 
     case 'balloonblast':
@@ -1801,6 +1810,17 @@ function gameIntro(data){
         <div class="demo-balloon-guess">Guess: 42</div>
         <div class="demo-balloon-pop">💥</div>
       </div>`
+    },
+    redlightrun:{
+      instruction:
+        'Tap LEFT and RIGHT alternately when the catcher faces away. Stop immediately when the catcher turns around! If caught moving, you return to the starting line. Reach the catcher before the two-minute timer expires.',
+      visual:`
+        <div class="rlr-demo">
+          <div>🟢 GREEN LIGHT</div>
+          <div>👟 LEFT　👟 RIGHT</div>
+          <div>🔴 RED LIGHT — STOP!</div>
+        </div>
+      `
     }
   };
 
@@ -2059,10 +2079,11 @@ function gameResult(data){
                 <div class="muted">${performance(x)}</div>
               </div>
             </div>
-          </td>
           <td>${game==='tab7'
             ? `#${Number(x.rank)} · +${Number(x.points)} pts`
-            : `${Number(x.score)} (+${Number(x.points)})`
+            : game==='redlightrun'
+              ? `+${Number(x.points)} pts`
+              : `${Number(x.score)} (+${Number(x.points)})`
           }</td>
         </tr>
       `).join('')}
@@ -2119,6 +2140,8 @@ function sessionEnd(data){
     <p class="muted">The host can start another party from the lobby.</p>
     <button onclick="returnToLobby()">Back to lobby</button>
   `);
+
+  redLightRunStop();
 }
 
 
