@@ -113,6 +113,11 @@ function bbSubmitGuess() {
   });
 }
 
+function balloonBlastError(data) {
+  bbSubmitting = false;
+  bbMessage = data?.message || 'That guess was not accepted.';
+  bbRender();
+}
 
 function bbRender() {
   if (!bbState) return;

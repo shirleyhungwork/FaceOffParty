@@ -330,7 +330,7 @@ function connectSocket(onConnected){
   socket.on('balloonblast:update',balloonBlastUpdate);
   socket.on('balloonblast:guess-result',balloonBlastGuessResult);
   socket.on('balloonblast:pop',balloonBlastPop);
-  socket.on('balloonblast:error',balloonBlastError);
+  socket.on('balloonblast:error', data => balloonBlastError(data));
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
