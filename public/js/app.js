@@ -1833,10 +1833,10 @@ function gameIntro(data){
         </div>
       `
     },
-    mastermind:{
+    mastermind: {
       instruction:
-        'Everyone receives a unique secret number. Choose the seat you think matches your number, from lowest to highest. You can request seat swaps with other players. Confirm your seat before the two-minute timer ends. Numbers are then revealed one by one!',
-      visual:`
+        'Everyone receives a secret number from 1 to 100 that only they can see. Your goal is to find the correct seat in ascending order: Seat #1 is for the lowest number, and the last seat is for the highest number. Choose an empty seat or request a swap with another player. Once you are happy with your position, confirm your seat before the 2-minute timer runs out. When time is up, everyone’s numbers will be revealed one by one. Get your exact rank right to earn 1 point!',
+      visual: `
         <div style="
           display:flex;
           align-items:center;
@@ -1845,14 +1845,13 @@ function gameIntro(data){
           font-size:28px;
           flex-wrap:wrap;
         ">
-          <span>1️⃣</span>
-          <span>2️⃣</span>
-          <span>3️⃣</span>
-          <span>❓</span>
-          <span>5️⃣</span>
+          <span>🔢</span>
+          <span>🪑</span>
+          <span>🔄</span>
+          <span>🎉</span>
         </div>
         <div style="font-size:18px;margin-top:12px">
-          🪑 Choose · 🔄 Swap · 🎉 Reveal
+          Know your number · Find your seat · Reveal!
         </div>
       `
     },
