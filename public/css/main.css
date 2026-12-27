@@ -1122,3 +1122,19 @@ body,
     -webkit-text-size-adjust: 100%;
   }
 }
+
+
+/* ==========================================
+   GLOBAL MOBILE INPUT ZOOM PROTECTION
+   Applies to lobby, setup and all mini-games.
+========================================== */
+
+@media screen and (max-width: 700px) {
+  #ui input,
+  #ui select,
+  #ui textarea {
+    font-size: 16px !important;
+    line-height: 1.25;
+    -webkit-text-size-adjust: 100%;
+  }
+}
