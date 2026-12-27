@@ -1758,7 +1758,7 @@ function gameIntro(data){
 
   const demos={
     quickdraw:{
-      instruction:'Phone: tilt your device to move the jelly. If tilt does not work, touch and drag the pan. Laptop: move your mouse over the pan. Practise first, then press I’m Ready!',
+      instruction:'Wait for the GO signal! As soon as you see GO, tap the screen as quickly as possible.',
       visual:`<div class="demo-quickdraw">
         <div class="demo-light">WAIT</div>
         <div class="demo-light go">TAP!</div>
@@ -1943,6 +1943,12 @@ function gameIntro(data){
       <div id="gameReadyStatus">
         <p>Waiting for player list...</p>
       </div>
+
+      <button
+        id="gameReadyBtn"
+        onclick="confirmGameReady()">
+        I'm Ready!
+      </button>
     </div>
   `);
 
@@ -2026,7 +2032,7 @@ function gameCountdown(data){
 function gameResult(data){
   clearInterval(tab7ClockTimer);
   clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
-  
+
   const rows=data?.results||[];
   const totals=data?.totals||[];
   const game=data?.game;
