@@ -50,11 +50,41 @@ function balloonBlastPop(data) {
   }
 }
 
-function balloonBlastError(data) {
-  bbSubmitting = false;
-  bbMessage = data?.message || 'That guess was not accepted.';
-  bbRender();
+
+function bbSubmitGuess() {
+  if (!bbState || bbSubmitting || !socket?.connected) return;
+
+  const input = document.querySelector('#bbGuess');
+  const guess = Number(input?.value);
+
+  // Explicitly close the mobile keyboard before updating the game screen.
+  input?.blur();
+  document.querySelector('#ui')?.classList.remove('bb-input-focused');
+
+  if (
+    !Number.isInteger(guess) ||
+    guess < bbState.minRange ||
+    guess > bbState.maxRange
+  ) {
+    bbMessage = `Enter a whole number from ${bbState.minRange} to ${bbState.maxRange}.`;
+    bbRender();
+    return;
+  }
+
+  bbSubmitting = true;
+
+  const button = document.querySelector('#bbSubmit');
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Submitting...';
+  }
+
+  socket.emit('input', {
+    type: 'balloonblast:guess',
+    guess,
+  });
 }
+
 
 function bbSubmitGuess() {
   if (!bbState || bbSubmitting || !socket?.connected) return;
