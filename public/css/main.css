@@ -1069,3 +1069,56 @@ body,
     0 2px 0 #2456ac,
     inset 0 3px 6px rgba(255,255,255,.35) !important;
 }
+
+
+
+/* ==========================================
+   MOBILE KEYBOARD — STABLE VIEWPORT LAYOUT
+========================================== */
+
+@media (max-width: 700px) {
+  /* Use a stable viewport height while the keyboard opens/closes. */
+  body {
+    align-items: flex-start;
+    min-height: 100vh;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  #ui {
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  #ui.lobby-screen {
+    height: calc(100vh - 20px);
+    max-height: calc(100vh - 20px);
+  }
+
+  /* Prefer the small viewport unit, which does not
+     fluctuate with the browser's dynamic toolbar. */
+  @supports (height: 100svh) {
+    body {
+      min-height: 100svh;
+    }
+
+    #ui {
+      max-height: calc(100svh - 16px);
+    }
+
+    #ui.lobby-screen {
+      height: calc(100svh - 20px);
+      max-height: calc(100svh - 20px);
+    }
+  }
+
+  /* Keep every mobile input large enough to prevent
+     automatic browser input zoom. */
+  #ui input,
+  #ui select,
+  #ui textarea {
+    font-size: 16px !important;
+    -webkit-text-size-adjust: 100%;
+  }
+}
