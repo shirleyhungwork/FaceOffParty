@@ -1,590 +1,384 @@
 
 (function(){
-    'use strict';
+'use strict';
+
+let renderer=null;
+let scene=null;
+let camera=null;
+let animationRoot=null;
+let panGroup=null;
+let liquidCanvas=null;
+let liquidCtx=null;
+let liquidTexture=null;
+let liquidPlane=null;
+let lastPaint=null;
+let coverageMeshes=[];
+let resizeObserver=null;
+let latest=null;
+let startTime=0;
+let targetX=0;
+let targetZ=0;
+let currentX=0;
+let currentZ=0;
+let currentSpread=0;
+let currentHue=35;
+let destroyed=false;
+
+const THREE=window.THREE;
+
+function material(color,roughness=.3,metalness=0,extra={}){
+return new THREE.MeshPhysicalMaterial({
+color,
+roughness,
+metalness,
+clearcoat:.85,
+clearcoatRoughness:.12,
+...extra
+});
+}
+
+
+function create(container){
+    if(!THREE || !container) return false;
   
-    let renderer=null;
-    let scene=null;
-    let camera=null;
-    let animationRoot=null;
-    let panGroup=null;
-    let jellyGroup=null;
-    let jellyBody=null;
-    let eyesGroup=null;
-    let pupils=[];
-    let puddle=null;
-    let coverageMeshes=[];
-    let resizeObserver=null;
-    let latest=null;
-    let startTime=0;
-    let targetX=0;
-    let targetZ=0;
-    let currentX=0;
-    let currentZ=0;
-    let currentSpread=0;
-    let currentHue=35;
-    let destroyed=false;
+    destroy();
   
-    const THREE=window.THREE;
+    destroyed=false;
+    latest=null;
+    startTime=performance.now();
   
-    function material(color,roughness=.3,metalness=0,extra={}){
-      return new THREE.MeshPhysicalMaterial({
-        color,
-        roughness,
-        metalness,
-        clearcoat:.85,
-        clearcoatRoughness:.12,
-        ...extra
-      });
+    // Scene and top-down camera.
+    scene=new THREE.Scene();
+    scene.background=new THREE.Color('#dcecf8');
+  
+    camera=new THREE.PerspectiveCamera(42,1,.1,100);
+    camera.position.set(0,10,0.01);
+    camera.up.set(0,0,-1);
+    camera.lookAt(0,0,0);
+  
+    // Renderer.
+    renderer=new THREE.WebGLRenderer({
+      antialias:true,
+      alpha:false,
+      powerPreference:'high-performance'
+    });
+  
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio||1,1.5)
+    );
+  
+    renderer.setSize(
+      container.clientWidth||600,
+      container.clientHeight||440,
+      false
+    );
+  
+    renderer.outputEncoding=THREE.sRGBEncoding;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.1;
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  
+    renderer.domElement.className='sj-webgl';
+    container.appendChild(renderer.domElement);
+  
+    // Soft studio lighting.
+    scene.add(
+      new THREE.HemisphereLight(0xffffff,0x9aa6b5,2)
+    );
+  
+    const key=new THREE.DirectionalLight(0xffffff,2.5);
+    key.position.set(-3,9,4);
+    key.castShadow=true;
+    scene.add(key);
+  
+    const fill=new THREE.DirectionalLight(0xffffff,1.1);
+    fill.position.set(4,6,-4);
+    scene.add(fill);
+  
+    // Main game groups.
+    animationRoot=new THREE.Group();
+    scene.add(animationRoot);
+  
+    panGroup=new THREE.Group();
+    animationRoot.add(panGroup);
+  
+    // White ceramic square plate base.
+    const plateBase=new THREE.Mesh(
+      new THREE.BoxGeometry(6.2,.3,6.2),
+      material('#e8edf1',.2,.05)
+    );
+  
+    plateBase.position.y=-.02;
+    plateBase.receiveShadow=true;
+    plateBase.castShadow=true;
+    panGroup.add(plateBase);
+  
+    // Smooth glossy white plate surface.
+    const plateSurface=new THREE.Mesh(
+      new THREE.PlaneGeometry(6.05,6.05),
+      material('#ffffff',.18,.02)
+    );
+  
+    plateSurface.rotation.x=-Math.PI/2;
+    plateSurface.position.y=.14;
+    plateSurface.receiveShadow=true;
+    panGroup.add(plateSurface);
+  
+    // Raised white ceramic edges.
+    const edgeMaterial=material('#ffffff',.16,.04);
+  
+    for(const [x,z,w,d] of [
+      [0,-3.04,6.2,.12],
+      [0,3.04,6.2,.12],
+      [-3.04,0,.12,6.2],
+      [3.04,0,.12,6.2]
+    ]){
+      const edge=new THREE.Mesh(
+        new THREE.BoxGeometry(w,.16,d),
+        edgeMaterial
+      );
+  
+      edge.position.set(x,.18,z);
+      edge.castShadow=true;
+      panGroup.add(edge);
     }
   
-    function create(container){
-      if(!THREE || !container)return false;
+    // Transparent canvas for accumulated jelly trails.
+    liquidCanvas=document.createElement('canvas');
+    liquidCanvas.width=1024;
+    liquidCanvas.height=1024;
   
+    liquidCtx=liquidCanvas.getContext('2d');
+  
+    if(!liquidCtx){
       destroy();
+      return false;
+    }
   
-      destroyed=false;
-      latest=null;
-      startTime=performance.now();
+    liquidCtx.clearRect(0,0,1024,1024);
   
-      scene=new THREE.Scene();
-      scene.background=new THREE.Color('#dcecf8');
+    liquidTexture=new THREE.CanvasTexture(liquidCanvas);
+    liquidTexture.encoding=THREE.sRGBEncoding;
   
-      camera=new THREE.PerspectiveCamera(35,600/440,.1,100);
-      camera.position.set(0,10,0.01);
-      camera.up.set(0,0,-1);
-      camera.lookAt(0,0,0);
-  
-      renderer=new THREE.WebGLRenderer({
-        antialias:true,
-        alpha:false,
-        powerPreference:'high-performance'
-      });
-  
-      renderer.setPixelRatio(
-        Math.min(window.devicePixelRatio||1,1.5)
-      );
-      renderer.setSize(
-        container.clientWidth||600,
-        container.clientHeight||440,
-        false
-      );
-  
-      renderer.outputEncoding=THREE.sRGBEncoding;
-      renderer.toneMapping=THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure=1.15;
-      renderer.shadowMap.enabled=true;
-      renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  
-      renderer.domElement.className='sj-webgl';
-      renderer.domElement.setAttribute(
-        'aria-label',
-        'Three-dimensional Spread Jelly game pan'
-      );
-      container.appendChild(renderer.domElement);
-  
-      // Soft studio lighting.
-      scene.add(new THREE.HemisphereLight(
-        0xeaf8ff,
-        0x64758d,
-        2.0
-      ));
-  
-      const key=new THREE.DirectionalLight(0xfff4df,3.2);
-      key.position.set(-4,8,5);
-      key.castShadow=true;
-      key.shadow.mapSize.set(1024,1024);
-      key.shadow.camera.left=-6;
-      key.shadow.camera.right=6;
-      key.shadow.camera.top=6;
-      key.shadow.camera.bottom=-6;
-      scene.add(key);
-  
-      const fill=new THREE.DirectionalLight(0x9bdcff,1.5);
-      fill.position.set(5,4,-4);
-      scene.add(fill);
-  
-      const rimLight=new THREE.PointLight(0xffffff,1.1,18);
-      rimLight.position.set(0,5,-4);
-      scene.add(rimLight);
-  
-      // Warm kitchen countertop.
-    const counter=new THREE.Mesh(
-        new THREE.PlaneGeometry(18,14),
-        new THREE.MeshStandardMaterial({
-        color:'#68432e',
-        roughness:.48,
-        metalness:.04
-        })
+    liquidPlane=new THREE.Mesh(
+      new THREE.PlaneGeometry(5.9,5.9),
+      new THREE.MeshBasicMaterial({
+        map:liquidTexture,
+        transparent:true,
+        depthWrite:false,
+        side:THREE.DoubleSide
+      })
     );
-    counter.rotation.x=-Math.PI/2;
-    counter.position.y=-.34;
-    counter.receiveShadow=true;
-    scene.add(counter);
-    
-    // Kitchen wall behind the pan.
-    const kitchenWall=new THREE.Mesh(
-        new THREE.PlaneGeometry(18,8),
-        new THREE.MeshStandardMaterial({
-        color:'#49332b',
-        roughness:.9
-        })
+  
+    liquidPlane.rotation.x=-Math.PI/2;
+    liquidPlane.position.y=.165;
+    liquidPlane.renderOrder=5;
+    panGroup.add(liquidPlane);
+  
+    lastPaint=null;
+  
+    // Automatically resize to the game container.
+    resizeObserver=new ResizeObserver(resize);
+    resizeObserver.observe(container);
+  
+    resize();
+  
+    return true;
+}
+  
+
+function resize(){
+if(!renderer||!camera)return;
+
+const container=renderer.domElement.parentElement;
+if(!container)return;
+
+const width=Math.max(1,container.clientWidth);
+const height=Math.max(1,container.clientHeight);
+
+renderer.setSize(width,height,false);
+camera.aspect=width/height;
+camera.updateProjectionMatrix();
+}
+
+function update(snapshot,uid){
+latest=snapshot;
+
+const me=(snapshot?.players||[]).find(
+player=>player.id===uid
+);
+
+if(!me)return;
+
+targetX=THREE.MathUtils.clamp(me.x||0,-.82,.82)*2.35;
+targetZ=THREE.MathUtils.clamp(me.y||0,-.82,.82)*1.7;
+currentSpread=THREE.MathUtils.clamp(me.spread||0,0,1);
+currentHue=me.hue??35;
+
+const coverage=me.coverage||[];
+
+for(let i=0;i<coverageMeshes.length;i++){
+const tile=coverageMeshes[i];
+const covered=!!coverage[i];
+
+tile.material.opacity=covered ? 0.94 : 0;
+tile.visible=false;
+
+if(covered){
+    tile.material.color.setHSL(
+    currentHue/360,.88,.59
     );
-    kitchenWall.position.set(0,3.3,-5.5);
-    scene.add(kitchenWall);
-    
-    // Dark, warm backsplash.
-    const backsplash=new THREE.Mesh(
-        new THREE.PlaneGeometry(18,2.1),
-        new THREE.MeshStandardMaterial({
-        color:'#31504d',
-        roughness:.55
-        })
+}
+}
+
+const color=new THREE.Color();
+color.setHSL(currentHue/360,.92,.59);
+
+const score=document.querySelector('#sjScore');
+if(score){
+score.textContent=
+    `Coverage: ${Math.round(currentSpread*100)}%`;
+}
+
+const fill=document.querySelector('#sjCoverageFill');
+if(fill){
+fill.style.width=`${currentSpread*100}%`;
+}
+
+const timer=document.querySelector('#sjTimer');
+if(timer){
+timer.textContent=
+    `${Math.ceil((snapshot?.remainingMs||0)/1000)}s`;
+}
+}
+
+function render(){
+    if(!renderer||destroyed)return;
+  
+    const dx=targetX-currentX;
+    const dz=targetZ-currentZ;
+  
+    currentX+=dx*.12;
+    currentZ+=dz*.12;
+  
+    const speed=Math.hypot(dx,dz);
+  
+    panGroup.rotation.x=THREE.MathUtils.lerp(
+      panGroup.rotation.x,-currentZ*.018,.08
     );
-    backsplash.position.set(0,1.45,-5.35);
-    scene.add(backsplash);
-    
-    // Subtle backsplash tile pattern.
-    const tileMaterial=new THREE.MeshStandardMaterial({
-        color:'#52716a',
-        roughness:.48
+    panGroup.rotation.z=THREE.MathUtils.lerp(
+      panGroup.rotation.z,currentX*.018,.08
+    );
+  
+    // Convert the jelly's position to canvas coordinates.
+    const size=liquidCanvas.width;
+    const px=(currentX/2.8+.5)*size;
+    const py=(.5-currentZ/2.8)*size;
+  
+    if(!lastPaint){
+      lastPaint={x:px,y:py};
+    }
+  
+    const distance=Math.hypot(
+      px-lastPaint.x,
+      py-lastPaint.y
+    );
+  
+    // Paint only when the jelly actually moves.
+    if(distance>1.5){
+      const hue=currentHue;
+      const brushWidth=48+currentSpread*24;
+  
+      liquidCtx.save();
+      liquidCtx.lineCap='round';
+      liquidCtx.lineJoin='round';
+  
+      // Darker, saturated outer edge.
+      liquidCtx.beginPath();
+      liquidCtx.moveTo(lastPaint.x,lastPaint.y);
+      liquidCtx.lineTo(px,py);
+      liquidCtx.lineWidth=brushWidth;
+      liquidCtx.strokeStyle=`hsl(${hue},95%,39%)`;
+      liquidCtx.shadowColor=`hsl(${hue},100%,35%)`;
+      liquidCtx.shadowBlur=9;
+      liquidCtx.stroke();
+  
+      // Rich, glossy centre.
+      liquidCtx.shadowBlur=0;
+      liquidCtx.beginPath();
+      liquidCtx.moveTo(lastPaint.x,lastPaint.y);
+      liquidCtx.lineTo(px,py);
+      liquidCtx.lineWidth=brushWidth*.76;
+      liquidCtx.strokeStyle=`hsl(${hue},100%,49%)`;
+      liquidCtx.stroke();
+  
+      // Subtle wet highlight.
+      liquidCtx.beginPath();
+      liquidCtx.moveTo(lastPaint.x,lastPaint.y-5);
+      liquidCtx.lineTo(px,py-5);
+      liquidCtx.lineWidth=brushWidth*.12;
+      liquidCtx.strokeStyle='rgba(255,255,255,.3)';
+      liquidCtx.stroke();
+  
+      liquidCtx.restore();
+  
+      lastPaint={x:px,y:py};
+      liquidTexture.needsUpdate=true;
+    }
+  
+    renderer.render(scene,camera);
+}
+
+function destroy(){
+    destroyed=true;
+
+    if(resizeObserver){
+    resizeObserver.disconnect();
+    resizeObserver=null;
+    }
+
+    if(renderer){
+    renderer.dispose();
+    renderer.domElement.remove();
+    renderer=null;
+    }
+
+    if(liquidTexture){
+        liquidTexture.dispose();
+    }
+
+    if(scene){
+    scene.traverse(object=>{
+        if(object.geometry)object.geometry.dispose();
+
+        if(object.material){
+        if(Array.isArray(object.material)){
+            object.material.forEach(m=>m.dispose());
+        }else{
+            object.material.dispose();
+        }
+        }
     });
-    for(let row=0;row<4;row++){
-        for(let col=0;col<16;col++){
-        const tile=new THREE.Mesh(
-            new THREE.BoxGeometry(1.08,.48,.035),
-            tileMaterial
-        );
-        tile.position.set(
-            -8.1+col*1.08,
-            .68+row*.52,
-            -5.28
-        );
-        scene.add(tile);
-        }
+    scene=null;
     }
-    
-    // Upper kitchen cabinets.
-    const cabinetMaterial=new THREE.MeshStandardMaterial({
-        color:'#60402f',
-        roughness:.62
-    });
-    for(const x of [-5.4,-2.8,2.8,5.4]){
-        const cabinet=new THREE.Mesh(
-        new THREE.BoxGeometry(2.35,1.45,.55),
-        cabinetMaterial
-        );
-        cabinet.position.set(x,3.45,-5.05);
-        scene.add(cabinet);
-    }
-  
-      animationRoot=new THREE.Group();
-      scene.add(animationRoot);
-  
-      panGroup=new THREE.Group();
-      animationRoot.add(panGroup);
-  
-      // Full-screen square non-stick pan.
-      const panBase=new THREE.Mesh(
-            new THREE.BoxGeometry(6,.32,6),
-            material('#303b49',.28,.55)
-      );
-      panBase.position.y=-.04;
-      panBase.receiveShadow=true;
-      panBase.castShadow=true;
-      panGroup.add(panBase);
-      
-      // Dark cooking surface.
-      const interior=new THREE.Mesh(
-            new THREE.PlaneGeometry(5.78,5.78),
-            material('#202a36',.3,.28)
-      );
-      interior.rotation.x=-Math.PI/2;
-      interior.position.y=.13;
-      interior.receiveShadow=true;
-        panGroup.add(interior);
-        
-      // Four raised metallic edges.
-      const rimMaterial=material('#8296a9',.2,.75);
-      for(const [x,z,w,d] of [
-            [0,-2.94,6,.12],
-            [0,2.94,6,.12],
-            [-2.94,0,.12,6],
-            [2.94,0,.12,6]
-      ]){
-            const edge=new THREE.Mesh(
-            new THREE.BoxGeometry(w,.22,d),
-            rimMaterial
-            );
-            edge.position.set(x,.12,z);
-            edge.castShadow=true;
-            panGroup.add(edge);
-      }
-  
-      // Coverage cells: positioned on the pan's actual surface.
-      const coverageGeometry=new THREE.CircleGeometry(.32,40);
-  
-      for(let row=0;row<8;row++){
-        for(let col=0;col<12;col++){
-          const tileMaterial=new THREE.MeshPhysicalMaterial({
-            color:'#ffc04f',
-            roughness:.2,
-            metalness:0,
-            clearcoat:1,
-            clearcoatRoughness:.08,
-            transparent:true,
-            opacity:0,
-            depthWrite:false
-          });
-  
-          const tile=new THREE.Mesh(
-            coverageGeometry,
-            tileMaterial
-          );
-  
-          tile.rotation.x=-Math.PI/2;
-          tile.position.set(
-            -2.37+col*(4.74/11),
-            .278,
-            -1.72+row*(3.44/7)
-          );
-  
-          tile.renderOrder=2;
-          coverageMeshes.push(tile);
-          panGroup.add(tile);
-        }
-      }
-  
-      // The jelly puddle grows beneath the character.
-      puddle=new THREE.Mesh(
-        new THREE.SphereGeometry(1,64,40),
-        material('#ffbd4a',.16,0,{
-          transparent:true,
-          opacity:.0
-        })
-      );
-      puddle.position.set(0,.18,0);
-      puddle.scale.set(.18,.035,.18);
-      puddle.renderOrder=3;
-      panGroup.add(puddle);
-  
-      // Character group.
-      jellyGroup=new THREE.Group();
-      jellyGroup.position.set(0,.72,0);
-      panGroup.add(jellyGroup);
-  
-      const jellyGeometry=new THREE.SphereGeometry(
-        .57,64,48
-      );
-  
-      jellyGeometry.userData.originalPositions=
-        jellyGeometry.attributes.position.array.slice();
-  
-      jellyBody=new THREE.Mesh(
-        jellyGeometry,
-        material('#ffb83e',.13,0,{
-          clearcoat:1,
-          clearcoatRoughness:.07
-        })
-      );
-      jellyBody.castShadow=true;
-      jellyBody.receiveShadow=true;
-      jellyGroup.add(jellyBody);
-  
-      // Eye group faces the camera.
-      eyesGroup=new THREE.Group();
-      eyesGroup.position.set(0,.12,.49);
-      jellyGroup.add(eyesGroup);
-  
-      pupils=[];
-  
-      for(const side of [-1,1]){
-        const eye=new THREE.Mesh(
-          new THREE.SphereGeometry(.105,32,24),
-          material('#ffffff',.12,0)
-        );
-        eye.scale.set(1,1.12,.58);
-        eye.position.set(side*.17,0,0);
-        eyesGroup.add(eye);
-  
-        const pupil=new THREE.Mesh(
-          new THREE.SphereGeometry(.052,24,20),
-          material('#24334b',.12,0)
-        );
-        pupil.position.set(side*.17,0,.055);
-        eyesGroup.add(pupil);
-        pupils.push(pupil);
-  
-        const glint=new THREE.Mesh(
-          new THREE.SphereGeometry(.018,16,12),
-          new THREE.MeshBasicMaterial({color:'#ffffff'})
-        );
-        glint.position.set(side*.17-.014,.022,.098);
-        eyesGroup.add(glint);
-      }
-  
-      // A small glossy highlight on the jelly.
-      const highlight=new THREE.Mesh(
-        new THREE.SphereGeometry(.105,24,18),
-        new THREE.MeshBasicMaterial({
-          color:0xffffff,
-          transparent:true,
-          opacity:.62
-        })
-      );
-      highlight.scale.set(1.6,.42,.28);
-      highlight.position.set(-.19,.28,.36);
-      jellyGroup.add(highlight);
-  
-      resizeObserver=new ResizeObserver(resize);
-      resizeObserver.observe(container);
-      resize();
-  
-      return true;
-    }
-  
-    function resize(){
-      if(!renderer||!camera)return;
-  
-      const container=renderer.domElement.parentElement;
-      if(!container)return;
-  
-      const width=Math.max(1,container.clientWidth);
-      const height=Math.max(1,container.clientHeight);
-  
-      renderer.setSize(width,height,false);
-      camera.aspect=width/height;
-      camera.updateProjectionMatrix();
-    }
-  
-    function update(snapshot,uid){
-      latest=snapshot;
-  
-      const me=(snapshot?.players||[]).find(
-        player=>player.id===uid
-      );
-  
-      if(!me)return;
-  
-      targetX=THREE.MathUtils.clamp(me.x||0,-.82,.82)*2.35;
-      targetZ=THREE.MathUtils.clamp(me.y||0,-.82,.82)*1.7;
-      currentSpread=THREE.MathUtils.clamp(me.spread||0,0,1);
-      currentHue=me.hue??35;
-  
-      const coverage=me.coverage||[];
-  
-      for(let i=0;i<coverageMeshes.length;i++){
-        const tile=coverageMeshes[i];
-        const covered=!!coverage[i];
-  
-        tile.material.opacity=covered ? 0.94 : 0;
-        tile.visible=false;
-  
-        if(covered){
-          tile.material.color.setHSL(
-            currentHue/360,.88,.59
-          );
-        }
-      }
-  
-      const color=new THREE.Color();
-      color.setHSL(currentHue/360,.92,.59);
-  
-      jellyBody.material.color.copy(color);
-      puddle.material.color.copy(color);
-  
-      const score=document.querySelector('#sjScore');
-      if(score){
-        score.textContent=
-          `Coverage: ${Math.round(currentSpread*100)}%`;
-      }
-  
-      const fill=document.querySelector('#sjCoverageFill');
-      if(fill){
-        fill.style.width=`${currentSpread*100}%`;
-      }
-  
-      const timer=document.querySelector('#sjTimer');
-      if(timer){
-        timer.textContent=
-          `${Math.ceil((snapshot?.remainingMs||0)/1000)}s`;
-      }
-    }
-  
-    function deformJelly(time,spread,speed){
-      const geometry=jellyBody.geometry;
-      const position=geometry.attributes.position;
-      const original=geometry.userData.originalPositions;
-  
-      const melt=THREE.MathUtils.clamp(spread/.9,0,1);
-      const amplitude=.025+speed*.055+(1-melt)*.018;
-  
-      for(let i=0;i<position.count;i++){
-        const ix=i*3;
-        const x=original[ix];
-        const y=original[ix+1];
-        const z=original[ix+2];
-  
-        const wave=
-          Math.sin(x*7+time*5)*Math.cos(z*6-time*3)*
-          amplitude;
-  
-        const lower=Math.max(0,-y);
-        const flatten=1-melt*.22;
-  
-        position.array[ix]=x*(1+wave*.55);
-        position.array[ix+1]=y*flatten+wave-lower*melt*.06;
-        position.array[ix+2]=z*(1+wave*.55);
-      }
-  
-      position.needsUpdate=true;
-      geometry.computeVertexNormals();
-    }
-  
-    function render(){
-      if(!renderer||destroyed)return;
-  
-      const time=(performance.now()-startTime)/1000;
-  
-      const dx=targetX-currentX;
-      const dz=targetZ-currentZ;
-  
-      currentX+=dx*.12;
-      currentZ+=dz*.12;
-  
-      const speed=Math.min(1,Math.hypot(dx,dz)*2.8);
-      const melt=THREE.MathUtils.clamp(currentSpread/.88,0,1);
-  
-      // Pan responds gently to player movement.
-      panGroup.rotation.x=THREE.MathUtils.lerp(
-        panGroup.rotation.x,
-        -currentZ*.018,
-        .08
-      );
-      panGroup.rotation.z=THREE.MathUtils.lerp(
-        panGroup.rotation.z,
-        currentX*.018,
-        .08
-      );
-  
-      // Jelly moves smoothly and reacts to momentum.
-      jellyGroup.position.x=currentX;
-      jellyGroup.position.z=currentZ;
-      jellyGroup.position.y=
-        .85-melt*.25+
-        Math.abs(Math.sin(time*7))*.055*(1-melt);
-  
-      jellyGroup.rotation.z=THREE.MathUtils.lerp(
-        jellyGroup.rotation.z,
-        -dx*.16,
-        .12
-      );
-      jellyGroup.rotation.x=THREE.MathUtils.lerp(
-        jellyGroup.rotation.x,
-        dz*.12,
-        .12
-      );
-  
-      const width=1+melt*.62+speed*.08;
-      const height=1-melt*.56-speed*.06;
 
-      // Calculate before updating the character's eyes.
-      const eyeScale=THREE.MathUtils.clamp(
-      1-currentSpread*1.15,0,1
-      );
+    liquidCanvas=null;
+    liquidCtx=null;
+    liquidTexture=null;
+    liquidPlane=null;
+    lastPaint=null;
+    camera=null;
+    animationRoot=null;
+    panGroup=null;
+    coverageMeshes=[];
+    latest=null;
+}
 
-      jellyBody.scale.set(width,height,width);
-
-      eyesGroup.scale.set(
-      eyeScale*width,
-      eyeScale*height,
-      eyeScale
-      );
-      eyesGroup.position.y=.12*height;
-      eyesGroup.position.z=.49*width;
-      eyesGroup.scale.set(
-      eyeScale*width,
-      eyeScale*height,
-      eyeScale
-      );
-      eyesGroup.position.y=.12*height;
-      eyesGroup.position.z=.49*width;
-      deformJelly(time,currentSpread,speed);
-  
-      for(let i=0;i<pupils.length;i++){
-        pupils[i].position.x=(i===0?-.17:.17)+
-          THREE.MathUtils.clamp(dx*2,-.035,.035);
-        pupils[i].position.y=
-          THREE.MathUtils.clamp(-dz*2,-.035,.035);
-      }
-  
-      // One continuous, growing liquid puddle.
-        puddle.position.x=currentX;
-        puddle.position.z=currentZ;
-        const liquidSize=.18+melt*2.65;
-        puddle.scale.set(
-        liquidSize,
-        .035,
-        liquidSize
-        );
-        puddle.material.opacity=.92;
-
-        // Character gradually melts into the liquid.
-        const characterScale=1-melt*.82;
-        jellyGroup.scale.set(
-        characterScale,
-        characterScale,
-        characterScale
-        );
-  
-      renderer.render(scene,camera);
-    }
-  
-    function destroy(){
-      destroyed=true;
-  
-      if(resizeObserver){
-        resizeObserver.disconnect();
-        resizeObserver=null;
-      }
-  
-      if(renderer){
-        renderer.dispose();
-        renderer.domElement.remove();
-        renderer=null;
-      }
-  
-      if(scene){
-        scene.traverse(object=>{
-          if(object.geometry)object.geometry.dispose();
-  
-          if(object.material){
-            if(Array.isArray(object.material)){
-              object.material.forEach(m=>m.dispose());
-            }else{
-              object.material.dispose();
-            }
-          }
-        });
-        scene=null;
-      }
-  
-      camera=null;
-      animationRoot=null;
-      panGroup=null;
-      jellyGroup=null;
-      jellyBody=null;
-      eyesGroup=null;
-      pupils=[];
-      puddle=null;
-      coverageMeshes=[];
-      latest=null;
-    }
-  
-    window.SpreadJelly3D={
-      create,
-      update,
-      render,
-      destroy
-    };
+window.SpreadJelly3D={
+create,
+update,
+render,
+destroy
+};
 })();
-  
