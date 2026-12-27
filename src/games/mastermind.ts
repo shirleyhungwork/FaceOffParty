@@ -14,18 +14,19 @@ toId: string;
 };
 
 type MasterMindState = {
-playerIds: string[];
-numbers: Map<string, number>;
-seats: Map<number, string>;
-confirmed: Set<string>;
-pending: Map<string, SwapRequest>;
-revealed: Map<string, number>;
-phase: 'seating' | 'revealing' | 'finished';
-deadline: number;
-resolve: (rows: any[]) => void;
-timer?: ReturnType<typeof setTimeout>;
-finished: boolean;
-nextRequestId: number;
+    playerIds: string[];
+    numbers: Map<string, number>;
+    seats: Map<number, string>;
+    confirmed: Set<string>;
+    pending: Map<string, SwapRequest>;
+    revealed: Map<string, number>;
+    phase: 'seating' | 'revealing' | 'finished';
+    deadline: number;
+    resolve: (rows: any[]) => void;
+    timer?: ReturnType<typeof setTimeout>;
+    finished: boolean;
+    nextRequestId: number;
+    results?: any[];
 };
 
 export function createMasterMindGame({
@@ -185,8 +186,17 @@ s.phase = 'finished';
 s.finished = true;
 
 const rows = makeRows(room, s);
+
+s.results = rows;
 s.resolve(rows);
-states.delete(room);
+
+// Keep the completed state temporarily so reconnecting
+// players can restore the results screen.
+setTimeout(() => {
+  if (states.get(room) === s) {
+    states.delete(room);
+  }
+}, 15_000);
 }
 
 function handleInput(room: Room, uid: string, input: any) {
@@ -337,13 +347,22 @@ function handleInput(room: Room, uid: string, input: any) {
 function getResumeSnapshot(room: Room, uid: string) {
     const s = states.get(room);
   
-    if (!s || s.finished || !s.numbers.has(uid)) {
+    if (!s || !s.numbers.has(uid)) {
       return null;
     }
   
     return {
       ...snapshot(room, s),
       secretNumber: s.numbers.get(uid),
+      results: s.finished ? s.results : undefined,
+      totals: s.finished
+        ? [...room.players.values()].map(p => ({
+            id: p.id,
+            name: p.name,
+            avatar: p.avatar,
+            total: p.total,
+          }))
+        : undefined,
     };
 }
 

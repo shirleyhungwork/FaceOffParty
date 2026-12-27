@@ -1062,7 +1062,15 @@ function restoreGameSnapshot(game,snapshot){
       return true;
 
     case 'mastermind':
-      mastermindStart(snapshot);
+      if (snapshot.phase === 'finished') {
+        gameResult({
+          game: 'mastermind',
+          results: snapshot.results || [],
+          totals: snapshot.totals || []
+        });
+      } else {
+        mastermindStart(snapshot);
+      }
       return true;
 
     case 'fakeartist':
@@ -2114,7 +2122,7 @@ function gameResult(data){
             </div>
           <td>${game==='tab7'
             ? `#${Number(x.rank)} · +${Number(x.points)} pts`
-            : game==='redlightrun'
+            : game==='redlightrun' || game==='mastermind'
               ? `+${Number(x.points)} pts`
               : `${Number(x.score)} (+${Number(x.points)})`
           }</td>
