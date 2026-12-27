@@ -123,6 +123,7 @@ function mmConfirmSeat() {
 }
 
 
+
 function mastermindRender(animatedPlayerId = '') {
     if (!mmState) return;
   
@@ -131,6 +132,10 @@ function mastermindRender(animatedPlayerId = '') {
     const confirmed = !!me?.confirmed;
     const seating = mmState.phase === 'seating';
     const pending = mmState.pendingRequests || [];
+  
+    // Privacy controls are only for the host who enabled screen sharing.
+    const hostSharingScreen =
+      isHost && roomSnapshot?.shareScreen === true;
   
     const incoming = pending.filter(request => request.toId === uid);
     const outgoing = pending.some(request => request.fromId === uid);
@@ -247,13 +252,23 @@ function mastermindRender(animatedPlayerId = '') {
     let secretCard = '';
   
     if (mmSecretNumber !== null && seating) {
-      if (mmPrivacyStage === 'warning') {
+      if (!hostSharingScreen) {
+        // Other players, and hosts not sharing their screen,
+        // see their own number normally.
+        secretCard = `
+          <div class="mm-secret-card">
+            <span>Your secret number</span>
+            <strong>${mmSecretNumber}</strong>
+            <small>Keep it secret! Don't show other players.</small>
+          </div>
+        `;
+      } else if (mmPrivacyStage === 'warning') {
         secretCard = `
           <div class="mm-secret-card mm-privacy-card">
             <strong>🔒 Private number</strong>
             <p>
-              Before viewing your secret number, stop sharing your screen
-              so other players cannot see it.
+              Please stop sharing your screen before viewing
+              your secret number.
             </p>
             <button onclick="mmPrivacyContinue()">
               Continue — show my number
@@ -272,10 +287,11 @@ function mastermindRender(animatedPlayerId = '') {
           </div>
         `;
       } else {
+        // Do not put the real number anywhere in the hidden card.
         secretCard = `
           <div class="mm-secret-card mm-privacy-card">
             <span>Your secret number</span>
-            <strong class="mm-blurred-secret">${mmSecretNumber}</strong>
+            <strong>••••</strong>
             <small>Your number is hidden.</small>
             <button class="secondary" onclick="mmPrivacyLookAgain()">
               Take a look again
