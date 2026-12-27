@@ -15,6 +15,7 @@ import {createPerfectFiveGame} from './games/perfectfive';
 import {createFakeArtistGame} from './games/fakeartist';
 import { createBalloonBlastGame } from './games/balloonblast';
 import { createRedLightRunGame } from './games/redlightrun';
+import { createMasterMindGame } from './games/mastermind';
 import { GAME_ORDER, GAME_MIN_PLAYERS } from './games/registry';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
@@ -389,6 +390,7 @@ const perfectFiveGame=createPerfectFiveGame({io,sleep,randomInt});
 const fakeArtistGame=createFakeArtistGame({io,sleep,randomInt,points:POINTS});
 const balloonBlastGame = createBalloonBlastGame({io,sleep,randomInt,points: POINTS});
 const redLightRunGame = createRedLightRunGame({ io,sleep,randomInt,points: POINTS,});
+const masterMindGame = createMasterMindGame({io,sleep, randomInt,});
 const standardGames={quickdraw:quickDrawGame,tapfrenzy:tapFrenzyGame,perfectfive:perfectFiveGame} as const;
 
 
@@ -665,6 +667,8 @@ io.on('connection',s=>{
         balloonBlastGame.getResumeSnapshot(r) ?? null;
     } else if (game === 'redlightrun') {
         snapshot = redLightRunGame.getResumeSnapshot(r);
+    } else if (game === 'mastermind') {
+        snapshot = masterMindGame.getResumeSnapshot(r);
     } else if (
       game === 'quickdraw' ||
       game === 'tapfrenzy' ||
@@ -867,6 +871,7 @@ io.on('connection',s=>{
     if(e?.type?.startsWith('fakeartist:')){fakeArtistGame.handleInput(r,uid,e);return;}
     if(e?.type?.startsWith('balloonblast:')){balloonBlastGame.handleInput(r, uid, e);return;}
     if (e?.type?.startsWith('redlightrun:')) {redLightRunGame.handleInput(r, uid, e);return;}
+    if (e?.type?.startsWith('mastermind:')) {masterMindGame.handleInput(r, uid, e);return;}
     if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
     if(r.round){
       const game=standardGames[r.round.game as keyof typeof standardGames];
@@ -1049,6 +1054,30 @@ async function session(r: Room) {
 
         await sleep(6000);
 
+        r.activeGame = undefined;
+        push(r);
+        completedGames++;
+        continue;
+      }
+
+      // MASTER MIND
+      if (g === 'mastermind') {
+        const rows = await masterMindGame.play(r);
+
+        rows.forEach(x => {
+          const p = r.players.get(x.id);
+          if (p) p.total += x.points;
+        });
+
+        log.push({ g, rows });
+
+        io.to(r.code).emit('game:result', {
+          game: g,
+          results: rows,
+          totals: snap(r).players
+        });
+
+        await sleep(6000);
         r.activeGame = undefined;
         push(r);
         completedGames++;

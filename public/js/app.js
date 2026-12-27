@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run',mastermind:'Master Mind'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦',mastermind:'🧠'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -337,6 +337,11 @@ function connectSocket(onConnected){
   socket.on('redlightrun:update', redLightRunUpdate);
   socket.on('redlightrun:caught', redLightRunCaught);
   socket.on('redlightrun:error', redLightRunError);
+
+  socket.on('mastermind:start', mastermindStart);
+  socket.on('mastermind:update', mastermindUpdate);
+  socket.on('mastermind:reveal', mastermindReveal);
+  socket.on('mastermind:error', mastermindError);
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
@@ -1053,6 +1058,10 @@ function restoreGameSnapshot(game,snapshot){
 
     case 'balloonblast':
       balloonBlastStart(snapshot);
+      return true;
+
+    case 'mastermind':
+      mastermindStart(snapshot);
       return true;
 
     case 'fakeartist':
@@ -1822,7 +1831,30 @@ function gameIntro(data){
           <div>🔴 RED LIGHT — STOP!</div>
         </div>
       `
-    }
+    },
+    mastermind:{
+      instruction:
+        'Everyone receives a unique secret number. Choose the seat you think matches your number, from lowest to highest. You can request seat swaps with other players. Confirm your seat before the two-minute timer ends. Numbers are then revealed one by one!',
+      visual:`
+        <div style="
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          gap:12px;
+          font-size:28px;
+          flex-wrap:wrap;
+        ">
+          <span>1️⃣</span>
+          <span>2️⃣</span>
+          <span>3️⃣</span>
+          <span>❓</span>
+          <span>5️⃣</span>
+        </div>
+        <div style="font-size:18px;margin-top:12px">
+          🪑 Choose · 🔄 Swap · 🎉 Reveal
+        </div>
+      `
+    },
   };
 
   const demo=demos[currentGame]||{
