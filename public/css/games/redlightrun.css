@@ -376,6 +376,11 @@
     transform: translateY(3px);
     box-shadow: 0 2px 0 #0002;
   }
+
+  .rlr-foot-flipped {
+    display: inline-block;
+    transform: scaleX(-1);
+  }
   
   .rlr-foot:disabled {
     opacity: .35;
@@ -461,5 +466,4 @@
     .rlr-arena.watching .rlr-catcher {
       animation: none;
     }
-  }
-  
+  }  

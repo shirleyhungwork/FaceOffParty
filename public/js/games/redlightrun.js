@@ -249,7 +249,7 @@ function redLightRunRender() {
           aria-label="Left foot"
           onclick="redLightRunStep('left')"
           ${canMove ? '' : 'disabled'}>
-          ◀
+          🦶
         </button>
 
         <button
@@ -257,7 +257,7 @@ function redLightRunRender() {
           aria-label="Right foot"
           onclick="redLightRunStep('right')"
           ${canMove ? '' : 'disabled'}>
-          ➡️
+          <span class="rlr-foot-flipped">🦶</span>
         </button>
       </div>
 
