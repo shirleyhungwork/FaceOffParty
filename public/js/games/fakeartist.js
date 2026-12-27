@@ -124,15 +124,34 @@ function faRestoreStrokes(strokes){
   });
 }
 
-function faStart(data){faState={phase:'drawing',round:1,totalRounds:3,activePlayerId:'',players:data.players||[],eligible:[],tieBreak:false};faMyRole=null;faWord=null;show(`<div class="fa-shell"><h1>🎨 Fake Artist</h1><div class="fa-status fa-top-note" id="faMessage">Your role is being assigned…</div><div id="faRole" class="fa-role">Please wait for your secret role.</div><div class="fa-board-wrap"><canvas id="faBoard" width="1200" height="780"></canvas></div><div id="faControls"></div><div id="faPlayers" class="fa-players"></div></div>`);faCanvas=document.querySelector('#faBoard');faCtx=faCanvas.getContext('2d');faCanvas.addEventListener('pointerdown',faPointerDown);faCanvas.addEventListener('pointermove',faPointerMove);faCanvas.addEventListener('pointerup',faPointerUp);faCanvas.addEventListener('pointercancel',faPointerUp);}
+function faStart(data){
+  faState={phase:'drawing',round:1,totalRounds:3,activePlayerId:'',players:data.players||[],eligible:[],tieBreak:false};
+  faMyRole=null;
+  faWord=null;
+  faPendingSecret = null;
+  faPrivacyStage = 'visible';
+  
+  show(`<div class="fa-shell"><h1>🎨 Fake Artist</h1><div class="fa-status fa-top-note" id="faMessage">Your role is being assigned…</div><div id="faRole" class="fa-role">Please wait for your secret role.</div><div class="fa-board-wrap"><canvas id="faBoard" width="1200" height="780"></canvas></div><div id="faControls"></div><div id="faPlayers" class="fa-players"></div></div>`);faCanvas=document.querySelector('#faBoard');faCtx=faCanvas.getContext('2d');faCanvas.addEventListener('pointerdown',faPointerDown);faCanvas.addEventListener('pointermove',faPointerMove);faCanvas.addEventListener('pointerup',faPointerUp);faCanvas.addEventListener('pointercancel',faPointerUp);
+}
+
 
 
 function faRole(data) {
   faMyRole = data.role;
   faWord = data.word;
-  faPrivacyStage = faPrivacyEnabled() ? 'warning' : 'visible';
+
+  // Store the private role and word for the privacy renderer.
+  faPendingSecret = {
+    role: data.role,
+    word: data.word
+  };
+
+  // Only the host who selected screen sharing gets the warning.
+  faPrivacyStage = faPrivacyEnabled() ? 'warning' : 'viewing';
+
   faRenderSecret();
 }
+
 
 function faPrivacyContinue() {
   faPrivacyStage = 'viewing';
