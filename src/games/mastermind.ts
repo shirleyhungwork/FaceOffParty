@@ -337,9 +337,14 @@ function play(room: Room): Promise<any[]> {
 
     const ids = participants.map(p => p.id);
 
-    // Shuffle 1..N so every participant receives a unique number.
+    
+    // Use 1–100 for up to 100 players.
+    // Above 100 players, expand the range to 1–N.
+    const numberRange = ids.length <= 100 ? 100 : ids.length;
+
+    // Shuffle the available numbers and take one unique number per player.
     const numbers = Array.from(
-    { length: ids.length },
+    { length: numberRange },
     (_, index) => index + 1
     );
 
@@ -347,6 +352,10 @@ function play(room: Room): Promise<any[]> {
     const j = randomInt(i + 1);
     [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
     }
+
+    // Only assign as many numbers as there are players.
+    numbers.length = ids.length;
+
 
     const numberMap = new Map<string, number>();
     ids.forEach((id, index) => numberMap.set(id, numbers[index]));
