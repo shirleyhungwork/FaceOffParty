@@ -668,7 +668,7 @@ io.on('connection',s=>{
     } else if (game === 'redlightrun') {
         snapshot = redLightRunGame.getResumeSnapshot(r);
     } else if (game === 'mastermind') {
-        snapshot = masterMindGame.getResumeSnapshot(r);
+        snapshot = masterMindGame.getResumeSnapshot(r, uid);
     } else if (
       game === 'quickdraw' ||
       game === 'tapfrenzy' ||

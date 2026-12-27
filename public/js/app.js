@@ -342,6 +342,7 @@ function connectSocket(onConnected){
   socket.on('mastermind:update', mastermindUpdate);
   socket.on('mastermind:reveal', mastermindReveal);
   socket.on('mastermind:error', mastermindError);
+  socket.on('mastermind:secret', mastermindSecret);
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));

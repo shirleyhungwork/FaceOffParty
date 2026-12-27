@@ -4,10 +4,12 @@
 let mmState = null;
 let mmClock = null;
 let mmMessage = '';
+let mmSecretNumber = null;
 
 function mastermindStart(data) {
   mmState = data;
   mmMessage = '';
+  mmSecretNumber = data?.secretNumber ?? null;
   clearInterval(mmClock);
   mastermindRender();
 
@@ -32,6 +34,11 @@ function mastermindStart(data) {
 function mastermindUpdate(data) {
   mmState = data;
   mastermindRender();
+}
+
+function mastermindSecret(data) {
+    mmSecretNumber = data?.number ?? null;
+    mastermindRender();
 }
 
 function mastermindReveal(data) {
@@ -224,6 +231,18 @@ function mastermindRender(animatedPlayerId = '') {
       </div>
 
       <p class="mm-message">${esc(mmMessage || myStatus)}</p>
+
+      ${
+        mmSecretNumber !== null && mmState.phase === 'seating'
+          ? `
+            <div class="mm-secret-card">
+              <span>Your secret number</span>
+              <strong>${mmSecretNumber}</strong>
+              <small>Keep it secret! Don't show other players.</small>
+            </div>
+          `
+          : ''
+      }
 
       ${incomingHtml}
 

@@ -183,4 +183,32 @@
       transition: none !important;
     }
   }
+
+  .mm-secret-card {
+    width: min(100%, 300px);
+    margin: 14px auto 20px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    border: 2px solid var(--ac, #a855f7);
+    border-radius: 20px;
+    background: var(--panel, rgba(128,128,128,.12));
+  }
   
+  .mm-secret-card span {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  
+  .mm-secret-card strong {
+    font-size: 48px;
+    line-height: 1.1;
+    color: var(--ac, #a855f7);
+  }
+  
+  .mm-secret-card small {
+    opacity: .75;
+    font-size: 12px;
+  }
