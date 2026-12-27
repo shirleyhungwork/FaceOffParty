@@ -233,6 +233,14 @@ function connectSocket(onConnected){
     if(showingFinal)return;
 
     if(room.state==='lobby'){
+      // Allow the host to start another session.
+      startRequestPending = false;
+    
+      // Reset ready-check UI state for the next session.
+      gameReadySubmitted = false;
+      gameReadySubmitting = false;
+      gameReadyPlayers = [];
+    
       renderLobby();
       return;
     }
