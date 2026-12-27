@@ -86,27 +86,42 @@ request => request.fromId === id || request.toId === id
 );
 }
 
-function makeRows(room: Room, s: MasterMindState) {
-return [...s.seats.entries()]
-.sort(([a], [b]) => a - b)
-.map(([seat, id]) => {
-const p = room.players.get(id)!;
-const number = s.numbers.get(id)!;
-const correct = number === seat;
 
-return {
-    id,
-    name: p.name,
-    avatar: p.avatar,
-    score: number,
-    rank: seat,
-    points: correct ? 1 : 0,
-    detail: `Number ${number} · ${
-    correct ? 'Correct seat! +1 point' : `Correct rank: ${number}`
-    }`,
-};
-});
+function makeRows(room: Room, s: MasterMindState) {
+    // Calculate each player's actual rank by sorting secret numbers.
+    const rankedPlayers = [...s.numbers.entries()]
+      .sort(([, numberA], [, numberB]) => numberA - numberB);
+  
+    const actualRanks = new Map<string, number>();
+  
+    rankedPlayers.forEach(([id], index) => {
+      actualRanks.set(id, index + 1);
+    });
+  
+    return [...s.seats.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([seat, id]) => {
+        const p = room.players.get(id)!;
+        const number = s.numbers.get(id)!;
+        const correctRank = actualRanks.get(id)!;
+        const correct = correctRank === seat;
+  
+        return {
+          id,
+          name: p.name,
+          avatar: p.avatar,
+          score: number,
+          rank: seat,
+          points: correct ? 1 : 0,
+          detail: `Number ${number} · ${
+            correct
+              ? 'Correct seat! +1 point'
+              : `Correct seat: #${correctRank}`
+          }`,
+        };
+      });
 }
+  
 
 async function reveal(room: Room, s: MasterMindState) {
 if (s.finished || s.phase !== 'seating') return;
@@ -144,7 +159,12 @@ if (s.finished) return;
 
 const id = s.seats.get(seat)!;
 const number = s.numbers.get(id)!;
-const correct = seat === number;
+
+const actualRank = [...s.numbers.entries()]
+  .sort(([, a], [, b]) => a - b)
+  .findIndex(([playerId]) => playerId === id) + 1;
+
+const correct = seat === actualRank;
 
 s.revealed.set(id, number);
 
