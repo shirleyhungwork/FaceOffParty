@@ -7,28 +7,33 @@ let mmMessage = '';
 let mmSecretNumber = null;
 
 function mastermindStart(data) {
-  mmState = data;
-  mmMessage = '';
-  mmSecretNumber = data?.secretNumber ?? null;
-  clearInterval(mmClock);
-  mastermindRender();
+    mmState = data;
 
-  mmClock = setInterval(() => {
+    // Preserve the private number if it arrived before the start event.
+    if (data?.secretNumber !== undefined && data?.secretNumber !== null) {
+        mmSecretNumber = data.secretNumber;
+    }
+
+    mmMessage = '';
+    clearInterval(mmClock);
+    mastermindRender();
+
+    mmClock = setInterval(() => {
     if (!mmState || mmState.phase !== 'seating') {
-      clearInterval(mmClock);
-      return;
+        clearInterval(mmClock);
+        return;
     }
 
     const timer = document.querySelector('#mmTimer');
     if (timer) {
-      const seconds = Math.max(
+        const seconds = Math.max(
         0,
         Math.ceil((mmState.deadline - Date.now()) / 1000)
-      );
-      timer.textContent =
+        );
+        timer.textContent =
         `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     }
-  }, 250);
+    }, 250);
 }
 
 function mastermindUpdate(data) {
