@@ -45,6 +45,7 @@ function clearSavedRoom(){
 
 
 let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameTimer=null,holdStarted=0,holdInterval=null,showingFinal=false,visitorNameDraft='',visitorNameError='';
+let gameArenaVisible=false;
 let tab7State=null,tab7ClockTimer=null,tab7ClockOffset=0,tab7Notice='',tab7LastFoulId='',tab7SubmittedTurnId=null,tab7NoticeTimer=null,tab7AudioContext=null;
 let tab7DemoNumber=6,tab7DemoTurn='alex';
 
@@ -52,6 +53,8 @@ function show(html){
   ui.classList.remove('lobby-screen');
   ui.innerHTML=html;
   ui.scrollTop=0;
+
+  renderJellyPlayerArena();
 }
 
 
@@ -94,6 +97,74 @@ function jellyAvatar(player, rank=0, roster=null){
       </span>
     </span>
   `;
+}
+
+
+
+function renderJellyPlayerArena() {
+  if (
+    !ui ||
+    !gameArenaVisible ||
+    !currentGame ||
+    roomSnapshot?.state !== 'playing'
+  ) {
+    return;
+  }
+
+  const players = roomSnapshot.players || [];
+  if (!players.length) return;
+
+  const html = `
+    <section class="jpa-panel" id="jellyPlayerArena">
+      <div class="jpa-heading">
+        <span>🫧</span>
+        <span>JELLY PARTY ARENA</span>
+        <span>🫧</span>
+      </div>
+
+      <div class="jpa-field">
+        ${players.map((p, index) => {
+          const hue = (18 + index * 137.508) % 360;
+          const isMe = String(p.id) === String(uid);
+          const online = p.online !== false;
+
+          return `
+            <div class="jpa-player
+              ${isMe ? 'me' : ''}
+              ${online ? '' : 'offline'}"
+              style="
+                --jpa-hue:${hue};
+                --jpa-delay:${(index % 6) * 120}ms;
+              ">
+
+              <div class="jpa-avatar">
+                ${esc(p.avatar || '👤')}
+              </div>
+
+              <div class="jpa-name">
+                ${esc(p.name || 'Player')}
+              </div>
+
+              ${isMe
+                ? '<span class="jpa-you">YOU</span>'
+                : `<span class="jpa-status">
+                    ${online ? 'Playing' : 'Reconnecting'}
+                  </span>`
+              }
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </section>
+  `;
+
+  const existing = document.querySelector('#jellyPlayerArena');
+
+  if (existing) {
+    existing.outerHTML = html;
+  } else {
+    ui.insertAdjacentHTML('beforeend', html);
+  }
 }
 
 
@@ -184,6 +255,10 @@ function connectSocket(onConnected){
   socket.on('room:update',room=>{
     roomSnapshot=room;
     roomCode=room.code;
+
+    if (gameArenaVisible) {
+      renderJellyPlayerArena();
+    }
     isHost=!isVisitor&&room.hostId===uid;
 
     if(!isVisitor)saveRoomCode(room.code);
@@ -1759,6 +1834,7 @@ function tab7DemoAction(action){
 
 function gameIntro(data){
   currentGame=data?.game||'';
+  gameArenaVisible=true;
   gameLocked=true;
 
   gameReadyPlayers=[];
@@ -2050,6 +2126,7 @@ function gameCountdown(data){
 
 
 function gameResult(data){
+  gameArenaVisible=false;
   clearInterval(tab7ClockTimer);
   clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
 
@@ -2109,6 +2186,7 @@ function gameResult(data){
 
 
 function sessionEnd(data){
+  gameArenaVisible=false;
   clearInterval(tab7ClockTimer);
   showingFinal=true;clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
   const champ=data?.champion||{},totals=data?.totals||[];
@@ -2145,7 +2223,13 @@ function sessionEnd(data){
 }
 
 
-function returnToLobby(){showingFinal=false;if(roomSnapshot)renderLobby();else landing();}
+function returnToLobby(){
+  gameArenaVisible=false;
+  showingFinal=false;
+
+  if(roomSnapshot)renderLobby();
+  else landing();
+}
 
 
 function initBackdrop(){

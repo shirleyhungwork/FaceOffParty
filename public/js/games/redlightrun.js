@@ -181,6 +181,7 @@ function redLightRunRender() {
     </div>
   `;
 
+  renderJellyPlayerArena();
   redLightRunRenderClock();
 }
 
