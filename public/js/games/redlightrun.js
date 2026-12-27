@@ -8,9 +8,10 @@ let rlrMessage = '';
 function redLightRunStart(data) {
   rlrState = data;
   rlrMessage = 'Green light! Start running!';
-  clearInterval(rlrTimer);
 
+  clearInterval(rlrTimer);
   rlrTimer = setInterval(redLightRunRenderClock, 250);
+
   redLightRunRender();
 }
 
@@ -25,7 +26,7 @@ function redLightRunUpdate(data) {
 }
 
 function redLightRunCaught(data) {
-  if (data?.playerId === uid) {
+  if (String(data?.playerId) === String(uid)) {
     rlrMessage = '🚨 Caught! Back to the starting line!';
   } else {
     rlrMessage = `${data?.name || 'A player'} was caught!`;
@@ -56,6 +57,7 @@ function redLightRunStep(foot) {
 
 function redLightRunRenderClock() {
   const timer = document.querySelector('#rlrTimer');
+
   if (!timer || !rlrState) return;
 
   const seconds = Math.max(
@@ -70,59 +72,133 @@ function redLightRunRenderClock() {
     `${minutes}:${String(remainder).padStart(2, '0')}`;
 }
 
-function redLightRunRender() {
-  if (!rlrState) return;
+/*
+ * Render every player inside one shared arena.
+ * Progress determines horizontal position:
+ * 0% = starting area
+ * 100% = finish line
+ */
+function redLightRunRenderArena(players, isRed) {
+  const rowHeight = 66;
+  const arenaHeight = Math.max(
+    230,
+    110 + players.length * rowHeight
+  );
 
-  const me = rlrState.players.find(p => p.id === uid);
+  const runnerMarkers = players.map((p, index) => {
+    const progress = Math.max(
+      0,
+      Math.min(100, Number(p.progress) || 0)
+    );
+
+    // Keep players inside the field, between the catcher
+    // and the finish line.
+    const left = 12 + progress * 0.76;
+    const top = 55 + index * rowHeight;
+
+    const isMe = String(p.id) === String(uid);
+
+    const avatar = typeof jellyAvatar === 'function'
+      ? jellyAvatar(p, 0, players)
+      : `<span class="rlr-avatar-fallback">🫧</span>`;
+
+    let status = '';
+
+    if (p.finished) {
+      status = `🏁 #${p.finishOrder || ''}`;
+    } else if (p.missed || p.online === false) {
+      status = 'Offline';
+    } else {
+      status = `${Math.round(progress)}%`;
+    }
+
+    return `
+      <div
+        class="rlr-player-marker
+          ${isMe ? 'mine' : ''}
+          ${p.finished ? 'finished' : ''}
+          ${p.missed || p.online === false ? 'offline' : ''}"
+        style="
+          left:${left}%;
+          top:${top}px;
+          --rlr-player-index:${index};
+        "
+        aria-label="${esc(p.name)} ${status}">
+
+        <div class="rlr-player-avatar">
+          ${p.finished
+            ? '<span class="rlr-finished-avatar">🏁</span>'
+            : avatar}
+        </div>
+
+        <span class="rlr-player-name">
+          ${esc(p.name || 'Player')}
+        </span>
+
+        <span class="rlr-player-status">
+          ${status}
+        </span>
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div
+      class="rlr-arena ${isRed ? 'watching' : 'running'}"
+      style="--rlr-arena-height:${arenaHeight}px">
+
+      <div class="rlr-field-decoration rlr-decoration-one"></div>
+      <div class="rlr-field-decoration rlr-decoration-two"></div>
+      <div class="rlr-field-decoration rlr-decoration-three"></div>
+
+      <div class="rlr-catcher">
+        <span class="rlr-catcher-eyes">
+          ${isRed ? '👀' : '🙈'}
+        </span>
+        <strong>${isRed ? 'I SEE YOU!' : 'CATCHER'}</strong>
+      </div>
+
+      <div class="rlr-finish-line">
+        <span class="rlr-finish-stripe"></span>
+        <strong>🏁 FINISH</strong>
+      </div>
+
+      <div class="rlr-start-line">
+        START
+      </div>
+
+      <div class="rlr-player-layer">
+        ${runnerMarkers}
+      </div>
+    </div>
+  `;
+}
+
+function redLightRunRender() {
+  if (!rlrState || !Array.isArray(rlrState.players)) return;
+
+  const me = rlrState.players.find(
+    p => String(p.id) === String(uid)
+  );
+
   const canMove =
     rlrState.phase === 'green' &&
     !!me &&
-    me.online &&
+    me.online !== false &&
     !me.missed &&
     !me.finished;
 
   const isRed = rlrState.phase === 'red';
 
-  const players = [...rlrState.players].sort((a, b) => {
-    if (a.finished !== b.finished) return a.finished ? -1 : 1;
-    return b.progress - a.progress;
-  });
-
-  const lanes = players.map(p => `
-    <div class="rlr-runner ${p.id === uid ? 'mine' : ''}">
-      <div class="rlr-runner-info">
-        <span class="jelly-player">
-          ${jellyAvatar(p, 0, rlrState.players)}
-          <strong>${esc(p.name)}</strong>
-        </span>
-        <span class="rlr-progress-label">
-          ${p.finished
-            ? `🏁 Finished #${p.finishOrder}`
-            : p.missed
-              ? 'Disconnected'
-              : `${Math.round(p.progress)}%`}
-        </span>
-      </div>
-
-      <div class="rlr-track">
-        <div
-          class="rlr-fill"
-          style="width:${Math.max(0, Math.min(100, p.progress))}%">
-        </div>
-        <span class="rlr-runner-marker"
-          style="left:${Math.max(0, Math.min(100, p.progress))}%">
-          ${p.finished ? '🏁' : p.avatar}
-        </span>
-      </div>
-    </div>
-  `).join('');
-
   ui.classList.remove('lobby-screen');
 
   ui.innerHTML = `
     <div class="rlr-shell">
-      <div class="big">🚦</div>
-      <h1>Red Light Run</h1>
+
+      <div class="rlr-title">
+        <div class="big">🚦</div>
+        <h1>Red Light Run</h1>
+      </div>
 
       <div class="rlr-topbar">
         <div class="rlr-timer-box">
@@ -131,7 +207,9 @@ function redLightRunRender() {
         </div>
 
         <div class="rlr-phase ${isRed ? 'red' : 'green'}">
-          <strong>${isRed ? '🔴 RED LIGHT!' : '🟢 GREEN LIGHT!'}</strong>
+          <strong>
+            ${isRed ? '🔴 RED LIGHT!' : '🟢 GREEN LIGHT!'}
+          </strong>
           <span>
             ${isRed
               ? 'STOP! The catcher is watching!'
@@ -140,18 +218,11 @@ function redLightRunRender() {
         </div>
       </div>
 
-      <div class="rlr-arena ${isRed ? 'watching' : 'running'}">
-        <div class="rlr-catcher">
-          <span>${isRed ? '👀' : '🧍‍♀️'}</span>
-          <strong>${isRed ? 'I SEE YOU!' : 'CATCHER'}</strong>
-        </div>
+      ${redLightRunRenderArena(rlrState.players, isRed)}
 
-        <div class="rlr-finish-line">
-          🏁 FINISH
-        </div>
-      </div>
-
-      <p class="rlr-message">${esc(rlrMessage)}</p>
+      <p class="rlr-message">
+        ${esc(rlrMessage)}
+      </p>
 
       <div class="rlr-controls">
         <button
@@ -174,19 +245,15 @@ function redLightRunRender() {
         Stop immediately when the light turns red!
       </p>
 
-      <div class="rlr-roster">
-        <h3>Race progress</h3>
-        ${lanes}
-      </div>
     </div>
   `;
 
-  renderJellyPlayerArena();
   redLightRunRenderClock();
 }
 
 function redLightRunStop() {
   clearInterval(rlrTimer);
+
   rlrTimer = null;
   rlrState = null;
   rlrMessage = '';

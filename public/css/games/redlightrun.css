@@ -1,4 +1,8 @@
 
+/* ==========================================
+   RED LIGHT RUN — JELLY RACE ARENA
+========================================== */
+
 .rlr-shell {
     width: 100%;
     max-width: 680px;
@@ -6,11 +10,25 @@
     text-align: center;
   }
   
+  .rlr-title {
+    margin-bottom: 12px;
+  }
+  
+  .rlr-title .big {
+    margin-bottom: 0;
+  }
+  
+  .rlr-title h1 {
+    margin-top: 3px;
+  }
+  
+  /* Timer and light status */
+  
   .rlr-topbar {
     display: grid;
     grid-template-columns: 110px 1fr;
     gap: 10px;
-    margin: 16px 0;
+    margin: 14px 0;
   }
   
   .rlr-timer-box,
@@ -20,7 +38,7 @@
     justify-content: center;
     gap: 5px;
     padding: 12px;
-    border-radius: 15px;
+    border-radius: 17px;
     background: var(--panel, rgba(128,128,128,.12));
   }
   
@@ -40,60 +58,321 @@
   }
   
   .rlr-phase.green {
-    background: #16a34a22;
+    background: #dcfce7;
     color: #15803d;
   }
   
   .rlr-phase.red {
-    background: #dc262622;
+    background: #fee2e2;
     color: #dc2626;
   }
   
+  /* ==========================================
+     MAIN SHARED PLAYER ARENA
+  ========================================== */
+  
   .rlr-arena {
+    --rlr-arena-height: 300px;
+  
     position: relative;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    min-height: 125px;
-    margin: 14px 0;
-    padding: 15px;
+    width: 100%;
+    min-height: var(--rlr-arena-height);
+    margin: 16px auto;
     overflow: hidden;
-    border-radius: 18px;
+  
+    border: 4px solid #ffffff;
+    border-radius: 27px;
+  
     background:
-      linear-gradient(90deg, #86efac55, #fef08a55);
-    border: 2px solid #86efac;
+      radial-gradient(
+        ellipse at 20% 15%,
+        rgba(255,255,255,.45),
+        transparent 35%
+      ),
+      radial-gradient(
+        ellipse at 80% 85%,
+        rgba(255,255,255,.22),
+        transparent 38%
+      ),
+      linear-gradient(
+        145deg,
+        #a4f4bd 0%,
+        #58d78b 48%,
+        #32bb72 100%
+      );
+  
+    box-shadow:
+      0 7px 0 #219d61,
+      0 12px 22px rgba(30,120,80,.18),
+      inset 0 4px 10px rgba(255,255,255,.65);
+  
+    transition:
+      background .25s ease,
+      border-color .25s ease;
   }
+  
+  /* Red light changes the whole field */
   
   .rlr-arena.watching {
-    background: linear-gradient(90deg, #fecaca66, #fca5a566);
-    border-color: #ef4444;
+    background:
+      radial-gradient(
+        ellipse at 20% 15%,
+        rgba(255,255,255,.45),
+        transparent 35%
+      ),
+      linear-gradient(
+        145deg,
+        #ffc8cb 0%,
+        #f5a9b1 50%,
+        #e98c9b 100%
+      );
+  
+    box-shadow:
+      0 7px 0 #cb6878,
+      0 12px 22px rgba(160,60,80,.18),
+      inset 0 4px 10px rgba(255,255,255,.65);
   }
+  
+  /* Decorative jelly field */
+  
+  .rlr-field-decoration {
+    position: absolute;
+    width: 24px;
+    height: 12px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.3);
+    box-shadow: inset 0 2px 3px rgba(255,255,255,.4);
+    pointer-events: none;
+  }
+  
+  .rlr-decoration-one {
+    top: 17%;
+    left: 27%;
+    transform: rotate(-25deg);
+  }
+  
+  .rlr-decoration-two {
+    top: 68%;
+    left: 65%;
+    transform: rotate(20deg);
+  }
+  
+  .rlr-decoration-three {
+    top: 35%;
+    left: 78%;
+    transform: rotate(-15deg);
+  }
+  
+  /* Catcher on the left */
   
   .rlr-catcher {
+    position: absolute;
+    z-index: 3;
+    left: 2%;
+    top: 12px;
+  
+    width: 17%;
+    min-width: 65px;
+  
     display: flex;
     flex-direction: column;
-    gap: 5px;
     align-items: center;
-    font-size: .8rem;
-    font-weight: 900;
+    gap: 5px;
+  
+    color: #24475a;
+    font-size: .7rem;
+    font-weight: 950;
+    text-align: center;
+    text-shadow: 0 1px 0 rgba(255,255,255,.7);
   }
   
-  .rlr-catcher span {
-    font-size: 48px;
-    line-height: 1;
+  .rlr-catcher-eyes {
+    font-size: 37px;
+    line-height: 1.2;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,.12));
   }
+  
+  .rlr-arena.watching .rlr-catcher-eyes {
+    animation: rlr-look .25s ease-out;
+  }
+  
+  @keyframes rlr-look {
+    from { transform: scale(.8); }
+    to { transform: scale(1); }
+  }
+  
+  /* Finish line on the right */
   
   .rlr-finish-line {
-    padding: 10px 7px;
-    border-left: 4px dashed #16a34a;
-    font-weight: 900;
-    font-size: .8rem;
+    position: absolute;
+    z-index: 2;
+    top: 12px;
+    right: 2%;
+    bottom: 12px;
+  
+    width: 12%;
+  
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  
+    color: #24475a;
+    font-size: .7rem;
+    font-weight: 950;
+    text-shadow: 0 1px 0 rgba(255,255,255,.8);
   }
+  
+  .rlr-finish-stripe {
+    height: 100%;
+    width: 7px;
+    border-left: 3px dashed white;
+    border-right: 3px dashed #16a34a;
+    background: rgba(255,255,255,.2);
+  }
+  
+  .rlr-start-line {
+    position: absolute;
+    z-index: 1;
+    left: 19%;
+    top: 0;
+    bottom: 0;
+  
+    display: flex;
+    align-items: center;
+  
+    border-left: 2px dashed rgba(255,255,255,.65);
+    padding-left: 4px;
+  
+    color: rgba(30,100,65,.7);
+    font-size: .55rem;
+    font-weight: 900;
+    writing-mode: vertical-rl;
+  }
+  
+  /* ==========================================
+     PLAYERS INSIDE THE ARENA
+  ========================================== */
+  
+  .rlr-player-layer {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    pointer-events: none;
+  }
+  
+  .rlr-player-marker {
+    position: absolute;
+  
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  
+    width: 76px;
+    transform: translate(-50%, -50%);
+  
+    transition:
+      left .25s ease-out,
+      top .25s ease-out,
+      opacity .2s ease;
+  }
+  
+  .rlr-player-avatar {
+    width: 48px;
+    height: 48px;
+  
+    display: grid;
+    place-items: center;
+  
+    border-radius: 50%;
+    background: rgba(255,255,255,.5);
+    border: 2px solid white;
+  
+    box-shadow:
+      0 4px 0 rgba(30,100,70,.2),
+      0 6px 10px rgba(20,80,50,.15);
+  }
+  
+  .rlr-player-avatar .jelly-avatar {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .rlr-player-marker.mine .rlr-player-avatar {
+    outline: 3px solid #fff18a;
+    outline-offset: 3px;
+  
+    box-shadow:
+      0 0 0 6px rgba(255,230,100,.28),
+      0 5px 10px rgba(20,80,50,.2);
+  }
+  
+  .rlr-player-name {
+    max-width: 100%;
+    padding: 2px 7px;
+  
+    border-radius: 20px;
+    background: rgba(255,255,255,.88);
+  
+    color: #245b50;
+    font-size: .72rem;
+    font-weight: 900;
+    line-height: 1.2;
+  
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  
+    box-shadow: 0 2px 4px rgba(0,0,0,.1);
+  }
+  
+  .rlr-player-status {
+    padding: 1px 5px;
+    border-radius: 10px;
+  
+    background: rgba(255,255,255,.65);
+    color: #245b50;
+  
+    font-size: .58rem;
+    font-weight: 850;
+  }
+  
+  .rlr-player-marker.mine .rlr-player-name {
+    background: #fff1a8;
+    color: #76551b;
+  }
+  
+  .rlr-player-marker.finished .rlr-player-avatar {
+    background: #fff2a8;
+    border-color: #fff;
+  }
+  
+  .rlr-finished-avatar {
+    font-size: 27px;
+  }
+  
+  .rlr-player-marker.offline {
+    opacity: .5;
+    filter: grayscale(.6);
+  }
+  
+  .rlr-avatar-fallback {
+    font-size: 27px;
+  }
+  
+  /* ==========================================
+     MESSAGE AND FOOT CONTROLS
+  ========================================== */
   
   .rlr-message {
     min-height: 28px;
-    font-weight: 800;
-    margin: 12px 0;
+    margin: 13px 0;
+    font-weight: 850;
   }
   
   .rlr-controls {
@@ -107,11 +386,15 @@
     min-height: 76px;
     border: 0;
     border-radius: 18px;
+  
     background: var(--ac, #7c3aed);
     color: white;
+  
     font-size: 1.05rem;
     font-weight: 900;
+  
     box-shadow: 0 5px 0 #0002;
+  
     touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
@@ -132,62 +415,14 @@
     opacity: .75;
   }
   
-  .rlr-roster {
-    margin-top: 22px;
-    text-align: left;
-  }
-  
-  .rlr-runner {
-    padding: 11px;
-    margin: 9px 0;
-    border-radius: 13px;
-    background: var(--panel, rgba(128,128,128,.1));
-  }
-  
-  .rlr-runner.mine {
-    outline: 2px solid var(--ac, #7c3aed);
-  }
-  
-  .rlr-runner-info {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 9px;
-  }
-  
-  .rlr-progress-label {
-    font-size: .8rem;
-    font-weight: 800;
-    white-space: nowrap;
-  }
-  
-  .rlr-track {
-    position: relative;
-    height: 12px;
-    margin: 5px 8px 5px 0;
-    border-radius: 20px;
-    background: #8883;
-  }
-  
-  .rlr-fill {
-    height: 100%;
-    border-radius: inherit;
-    background: #22c55e;
-    transition: width .15s ease-out;
-  }
-  
-  .rlr-runner-marker {
-    position: absolute;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 20px;
-    line-height: 1;
-  }
+  /* ==========================================
+     MOBILE
+  ========================================== */
   
   @media (max-width: 480px) {
     .rlr-topbar {
       grid-template-columns: 85px 1fr;
+      gap: 7px;
     }
   
     .rlr-timer-box {
@@ -203,6 +438,41 @@
       font-size: .85rem;
     }
   
+    .rlr-arena {
+      border-radius: 21px;
+    }
+  
+    .rlr-catcher {
+      min-width: 53px;
+      font-size: .58rem;
+    }
+  
+    .rlr-catcher-eyes {
+      font-size: 30px;
+    }
+  
+    .rlr-finish-line {
+      font-size: .58rem;
+    }
+  
+    .rlr-player-marker {
+      width: 65px;
+    }
+  
+    .rlr-player-avatar {
+      width: 41px;
+      height: 41px;
+    }
+  
+    .rlr-player-name {
+      max-width: 68px;
+      font-size: .65rem;
+    }
+  
+    .rlr-player-status {
+      font-size: .54rem;
+    }
+  
     .rlr-controls {
       gap: 8px;
     }
@@ -211,6 +481,17 @@
       min-height: 72px;
       padding: 8px 4px;
       font-size: .9rem;
+    }
+  }
+  
+  @media (prefers-reduced-motion: reduce) {
+    .rlr-player-marker,
+    .rlr-arena {
+      transition: none;
+    }
+  
+    .rlr-arena.watching .rlr-catcher-eyes {
+      animation: none;
     }
   }
   
