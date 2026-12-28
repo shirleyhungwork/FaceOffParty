@@ -1182,38 +1182,51 @@ body,
 }
 
 
+
 /* ==========================================
-   MOBILE — PREVENT BLACK AREA BELOW PAGE
+   MOBILE — COLORFUL JELLY BACKGROUND
+   Stable during scrolling
 ========================================== */
 @media screen and (max-width: 700px) {
-
-  /* Give the browser canvas its own background.
-     This covers areas exposed during mobile scrolling
-     and Safari/Brave overscroll. */
   html {
     min-height: 100%;
-    background-color: #eafaff !important;
-    background-image: linear-gradient(
-      135deg,
-      #e5fbff,
-      #e9eaff 50%,
-      #eaffed
-    ) !important;
+    background-color: #e5fbff !important;
+    background-image:
+      radial-gradient(
+        ellipse at 10% 15%,
+        #8ce9e5 0%,
+        transparent 38%
+      ),
+      radial-gradient(
+        ellipse at 85% 12%,
+        #a8baff 0%,
+        transparent 40%
+      ),
+      radial-gradient(
+        ellipse at 80% 85%,
+        #c6f28c 0%,
+        transparent 38%
+      ),
+      radial-gradient(
+        ellipse at 12% 85%,
+        #ffd18b 0%,
+        transparent 38%
+      ),
+      linear-gradient(
+        135deg,
+        #e5fbff,
+        #e9eaff 50%,
+        #eaffed
+      ) !important;
+    background-repeat: no-repeat !important;
+    background-size: 100% 100% !important;
   }
 
   body {
+    background: transparent !important;
+    background-image: none !important;
+    animation: none !important;
     min-height: 100vh;
     min-height: 100dvh;
-    background-attachment: scroll !important;
-    background-repeat: no-repeat !important;
-    background-size: cover !important;
-    animation: none !important;
-  }
-
-  /* Keep the decorative layers from causing
-     mobile scrolling/compositing glitches. */
-  body::before,
-  body::after {
-    animation: none !important;
   }
 }
