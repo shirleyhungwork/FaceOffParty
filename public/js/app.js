@@ -1758,7 +1758,7 @@ function showCreateSetup(){
         </button>
 
         <button
-          class="secondary setup-back-button"
+          class="setup-main-button"
           onclick="landing()">
           Back
         </button>
