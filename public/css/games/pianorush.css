@@ -1,0 +1,340 @@
+
+/* ==========================================
+   PIANO RUSH — FOUR-LANE ARCADE
+========================================== */
+
+.pr-screen,
+.pr-countdown-screen {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 8px 12px 20px;
+  box-sizing: border-box;
+  text-align: center;
+  font-family: 'Fredoka', sans-serif;
+  overflow: hidden;
+}
+
+.pr-screen *,
+.pr-countdown-screen * {
+  box-sizing: border-box;
+}
+
+.pr-header {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.pr-stat {
+  flex: 1;
+  padding: 10px;
+  border: 2px solid white;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fff, #f1eaff);
+  box-shadow: 0 5px 12px #9273bb20;
+}
+
+.pr-stat span {
+  display: block;
+  color: #8b75a3;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pr-stat strong {
+  display: block;
+  color: #7441bb;
+  font-size: 25px;
+}
+
+#prTimer.urgent {
+  color: #ed527d;
+  animation: pr-timer-pulse .5s infinite alternate;
+}
+
+.pr-progress {
+  height: 9px;
+  margin: 8px 0 14px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #eadff9;
+}
+
+#prProgressFill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #69d9cf, #a88bff, #ff91bb);
+  transition: width .1s linear;
+}
+
+.pr-screen h1,
+.pr-countdown-screen h1 {
+  margin: 8px 0;
+  color: #7441bb;
+}
+
+.pr-instruction {
+  margin: 5px 0 12px;
+  color: #8b75a3;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.pr-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  height: clamp(260px, 43vh, 390px);
+  min-height: 260px;
+  padding: 8px;
+  border: 4px solid #35234f;
+  border-radius: 22px 22px 10px 10px;
+  background: linear-gradient(145deg, #292039, #171323);
+  box-shadow: 0 9px 0 #21182f, 0 15px 28px #24143b30;
+}
+
+.pr-lane {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 2px solid #ffffff30;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffffff10, #ffffff05);
+}
+
+.pr-lane:nth-child(1) { --lane-color: #4f9df8; }
+.pr-lane:nth-child(2) { --lane-color: #a77af5; }
+.pr-lane:nth-child(3) { --lane-color: #36c99a; }
+.pr-lane:nth-child(4) { --lane-color: #ffb34f; }
+
+.pr-lane.target {
+  border-color: var(--lane-color);
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--lane-color), transparent 65%);
+}
+
+.pr-lane-key {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--lane-color);
+  color: white;
+  font-size: 16px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #0004;
+}
+
+.pr-tile {
+  position: absolute;
+  top: -65px;
+  left: 5%;
+  width: 90%;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--lane-color);
+  color: white;
+  font-size: 35px;
+  font-weight: 800;
+  opacity: 0;
+  box-shadow: 0 5px 0 #0003, 0 0 15px #ffffff40;
+}
+
+.pr-tile.active {
+  opacity: 1;
+  animation: pr-note-fall var(--note-duration, 1800ms) linear forwards;
+}
+
+@keyframes pr-note-fall {
+  from { top: -65px; }
+  to { top: calc(100% - 58px); }
+}
+
+.pr-hit-line {
+  position: relative;
+  z-index: 3;
+  height: 20px;
+  margin-top: -18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.pr-hit-line span {
+  padding: 2px 15px;
+  border-radius: 20px;
+  background: #fff;
+  color: #7441bb;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  box-shadow: 0 2px 8px #0003;
+}
+
+.pr-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin: 16px 0 8px;
+}
+
+.pr-control {
+  min-width: 0;
+  min-height: 68px;
+  padding: 7px 3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  border: 3px solid white;
+  border-radius: 14px;
+  background: var(--lane-color);
+  color: white;
+  font-family: 'Fredoka', sans-serif;
+  box-shadow: 0 5px 0 #0002;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.pr-control strong {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.pr-control span {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pr-control:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: none;
+}
+
+.pr-control:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.pr-feedback {
+  min-height: 28px;
+  margin: 8px 0 2px;
+  color: #8b75a3;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.pr-feedback.hit {
+  color: #22a66b;
+}
+
+.pr-feedback.miss {
+  color: #ec6284;
+}
+
+.pr-hint {
+  margin: 4px 0;
+  color: #927fa7;
+  font-size: 12px;
+}
+
+.pr-countdown-screen {
+  padding-top: 35px;
+}
+
+.pr-logo {
+  font-size: 60px;
+}
+
+.pr-countdown {
+  margin: 20px auto;
+  color: #936be8;
+  font-size: 100px;
+  font-weight: 800;
+  animation: pr-countdown-pop .65s infinite alternate;
+}
+
+.pr-key-preview {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.pr-key-preview span {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: white;
+  font-size: 22px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 #0002;
+}
+
+@keyframes pr-countdown-pop {
+  to { transform: scale(1.12); }
+}
+
+@keyframes pr-timer-pulse {
+  to { transform: scale(1.1); }
+}
+
+@media (max-width: 420px) {
+  .pr-screen {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+
+  .pr-board {
+    height: 38vh;
+    min-height: 230px;
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .pr-controls {
+    gap: 5px;
+  }
+
+  .pr-control {
+    min-height: 62px;
+  }
+
+  .pr-control strong {
+    font-size: 21px;
+  }
+
+  .pr-control span {
+    font-size: 9px;
+  }
+}
+
+@media (min-width: 701px) {
+  .pr-screen {
+    max-width: 680px;
+  }
+
+  .pr-board {
+    height: min(42vh, 340px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pr-tile.active {
+    animation-duration: 1ms;
+  }
+}

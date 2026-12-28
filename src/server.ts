@@ -17,6 +17,7 @@ import { createBalloonBlastGame } from './games/balloonblast';
 import { createRedLightRunGame } from './games/redlightrun';
 import { createMasterMindGame } from './games/mastermind';
 import { createColorPanicGame } from './games/colorpanic';
+import { createPianoRushGame } from './games/pianorush';
 import { GAME_ORDER, GAME_MIN_PLAYERS } from './games/registry';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
@@ -399,6 +400,7 @@ const balloonBlastGame = createBalloonBlastGame({io,sleep,randomInt,points: POIN
 const redLightRunGame = createRedLightRunGame({ io,sleep,randomInt,points: POINTS,});
 const masterMindGame = createMasterMindGame({io,sleep, randomInt,});
 const colorPanicGame = createColorPanicGame({io,sleep,points: POINTS});
+const pianoRushGame = createPianoRushGame({io,sleep,points: POINTS,randomInt,});
 const standardGames={quickdraw:quickDrawGame,tapfrenzy:tapFrenzyGame,perfectfive:perfectFiveGame} as const;
 
 
@@ -679,6 +681,8 @@ io.on('connection',s=>{
         snapshot = masterMindGame.getResumeSnapshot(r, uid);
     } else if (game === 'colorpanic') {
           snapshot = colorPanicGame.getResumeSnapshot(r, uid);
+    } else if (game === 'pianorush') {
+          snapshot = pianoRushGame.getResumeSnapshot(r, uid);
     } else if (
       game === 'quickdraw' ||
       game === 'tapfrenzy' ||
@@ -883,6 +887,7 @@ io.on('connection',s=>{
     if (e?.type?.startsWith('redlightrun:')) {redLightRunGame.handleInput(r, uid, e);return;}
     if (e?.type?.startsWith('mastermind:')) {masterMindGame.handleInput(r, uid, e);return;}
     if (e?.type === 'colorpanic:answer') {colorPanicGame.handleInput(r, uid, e);return;}
+    if (e?.type === 'pianorush:tap') {pianoRushGame.handleInput(r, uid, e);return;}
     if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
     if(r.round){
       const game=standardGames[r.round.game as keyof typeof standardGames];
@@ -1089,6 +1094,31 @@ async function session(r: Room) {
         });
 
         await sleep(6000);
+        r.activeGame = undefined;
+        push(r);
+        completedGames++;
+        continue;
+      }
+
+      // PIANO RUSH
+      if (g === 'pianorush') {
+        const rows = await pianoRushGame.play(r);
+
+        rows.forEach(x => {
+          const p = r.players.get(x.id);
+          if (p) p.total += x.points;
+        });
+
+        log.push({ g, rows });
+
+        io.to(r.code).emit('game:result', {
+          game: g,
+          results: rows,
+          totals: snap(r).players
+        });
+
+        await sleep(6000);
+
         r.activeGame = undefined;
         push(r);
         completedGames++;

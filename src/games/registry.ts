@@ -13,6 +13,7 @@ export const GAME_ORDER = [
   'redlightrun',
   'mastermind',
   'colorpanic',
+  'pianorush',
 ] as const;
 
 export type GameId = (typeof GAME_ORDER)[number];
@@ -27,6 +28,7 @@ export const GAME_INFO: Record<GameId, { name: string; icon: string }> = {
   redlightrun: { name: 'Red Light Run', icon: '🚦' },
   mastermind: { name: 'Master Mind', icon: '🧠' },
   colorpanic: { name: 'Color Panic', icon: '🌈' },
+  pianorush: { name: 'Piano Rush', icon: '🎹' },
 };
 
 export const GAME_MIN_PLAYERS: Record<GameId, number> = {
@@ -39,4 +41,5 @@ export const GAME_MIN_PLAYERS: Record<GameId, number> = {
   redlightrun: 2,
   mastermind: 2,
   colorpanic: 2,
+  pianorush: 2,
 };

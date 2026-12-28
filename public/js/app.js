@@ -41,8 +41,8 @@ if (window.matchMedia('(min-width: 701px)').matches) {
 }
   
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run',mastermind:'Master Mind',colorpanic:'Color Panic'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦',mastermind:'🧠',colorpanic:'🌈'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run',mastermind:'Master Mind',colorpanic:'Color Panic',pianorush:'Piano Rush',};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦',mastermind:'🧠',colorpanic:'🌈',pianorush:'🎹'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -489,6 +489,12 @@ function connectSocket(onConnected){
   socket.on('colorpanic:start', data => colorPanicStart(data));
   socket.on('colorpanic:question', data => colorPanicQuestion(data));
   socket.on('colorpanic:answer-result', data => colorPanicAnswerResult(data));
+
+  socket.on('pianorush:countdown', data => pianoRushCountdown(data));
+  socket.on('pianorush:start', data => pianoRushStart(data));
+  socket.on('pianorush:note', data => pianoRushNote(data));
+  socket.on('pianorush:hit', data => pianoRushHit(data));
+  socket.on('pianorush:miss', data => pianoRushMiss(data));
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
@@ -1245,6 +1251,18 @@ function restoreGameSnapshot(game,snapshot){
         ...snapshot,
         endsAt: Date.now() + Number(snapshot.remainingMs || 0)
       });
+    
+      return true;
+
+    case 'pianorush':
+      if (!snapshot) return false;
+    
+      pianoRushStart({
+        ...snapshot,
+        endsAt: Date.now() + Number(snapshot.remainingMs || 0)
+      });
+    
+      pianoRushNote(snapshot);
     
       return true;
 
@@ -2040,7 +2058,6 @@ function gameIntro(data){
         </div>
       `
     },
-
     colorpanic: {
       instruction:
         'Look at the WORD, but ignore what it says! Choose the actual FONT COLOUR. Answer as many questions correctly as you can in 60 seconds.',
@@ -2064,6 +2081,28 @@ function gameIntro(data){
             </span>
           </div>
           <div style="font-size:15px">Choose RED — the font colour!</div>
+        </div>
+      `
+    },
+    pianorush: {
+      instruction:
+        'Four lanes, four keys! Use A, S, D and F on your keyboard, or tap the matching buttons. Hit the correct lane when a tile reaches the bottom. Wrong keys do not skip the tile. Score as many correct hits as possible in 60 seconds!',
+      visual: `
+        <div style="
+          display:flex;
+          justify-content:center;
+          gap:7px;
+          height:150px;
+          max-width:300px;
+          margin:auto;
+        ">
+          <div style="flex:1;background:#4f9df8;border-radius:10px;display:flex;align-items:center;justify-content:center;color:white;font-size:26px">♪</div>
+          <div style="flex:1;background:#a77af5;border-radius:10px;display:flex;align-items:center;justify-content:center;color:white;font-size:26px">♪</div>
+          <div style="flex:1;background:#36c99a;border-radius:10px;display:flex;align-items:center;justify-content:center;color:white;font-size:26px">♪</div>
+          <div style="flex:1;background:#ffb34f;border-radius:10px;display:flex;align-items:center;justify-content:center;color:white;font-size:26px">♪</div>
+        </div>
+        <div style="display:flex;justify-content:center;gap:8px;margin-top:12px">
+          <b>A</b><b>S</b><b>D</b><b>F</b>
         </div>
       `
     },
@@ -2305,6 +2344,10 @@ function gameResult(data){
   if(game==='colorpanic'){
     colorPanicStop();
   }
+
+  if(game==='pianorush'){
+    pianoRushStop();
+  }
   
   if(game==='fakeartist'){fakeArtistResultScreen(data);return;}
 
@@ -2391,6 +2434,7 @@ function sessionEnd(data){
   `);
 
   redLightRunStop();
+  pianoRushStop();
 }
 
 

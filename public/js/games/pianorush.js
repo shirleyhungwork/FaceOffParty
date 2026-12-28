@@ -1,0 +1,362 @@
+
+'use strict';
+
+let prState = null;
+let prClock = null;
+let prKeyHandler = null;
+let prStarted = false;
+
+const PR_LANES = [
+  { key: 'A', color: '#4f9df8', name: 'Blue' },
+  { key: 'S', color: '#a77af5', name: 'Purple' },
+  { key: 'D', color: '#36c99a', name: 'Green' },
+  { key: 'F', color: '#ffb34f', name: 'Orange' }
+];
+
+function pianoRushCountdown(data = {}) {
+  const seconds = Number(data.seconds) || 3;
+  let countdown = document.querySelector('#prCountdown');
+
+  if (!countdown) {
+    pianoRushStop();
+
+    show(`
+      <div class="pr-countdown-screen">
+        <div class="pr-logo">🎹</div>
+        <h1>Piano Rush!</h1>
+        <div id="prCountdown" class="pr-countdown">${seconds}</div>
+        <p>Get ready to hit the matching keys!</p>
+        <div class="pr-key-preview">
+          ${PR_LANES.map(lane => `
+            <span style="background:${lane.color}">${lane.key}</span>
+          `).join('')}
+        </div>
+      </div>
+    `);
+    return;
+  }
+
+  countdown.textContent = seconds;
+}
+
+function pianoRushStart(data = {}) {
+  pianoRushStop();
+
+  prState = {
+    score: Number(data.score) || 0,
+    endsAt: Number(data.endsAt) || Date.now() + 60000,
+    durationMs: Number(data.durationMs) || 60000,
+    lane: null,
+    noteId: null,
+    noteDurationMs: 1800,
+    locked: false
+  };
+
+  prStarted = true;
+
+  show(`
+    <div class="pr-screen">
+      <div class="pr-header">
+        <div class="pr-stat">
+          <span>⏱️ TIME</span>
+          <strong id="prTimer">60s</strong>
+        </div>
+        <div class="pr-stat">
+          <span>⭐ SCORE</span>
+          <strong id="prScore">0</strong>
+        </div>
+      </div>
+
+      <div class="pr-progress">
+        <div id="prProgressFill"></div>
+      </div>
+
+      <h1>🎹 Piano Rush</h1>
+      <p class="pr-instruction">
+        Hit the matching lane before the tile reaches the bottom!
+      </p>
+
+      <div class="pr-board">
+        <div class="pr-lane" data-lane="0">
+          <div class="pr-lane-key">A</div>
+          <div class="pr-tile" id="prTile0"></div>
+        </div>
+        <div class="pr-lane" data-lane="1">
+          <div class="pr-lane-key">S</div>
+          <div class="pr-tile" id="prTile1"></div>
+        </div>
+        <div class="pr-lane" data-lane="2">
+          <div class="pr-lane-key">D</div>
+          <div class="pr-tile" id="prTile2"></div>
+        </div>
+        <div class="pr-lane" data-lane="3">
+          <div class="pr-lane-key">F</div>
+          <div class="pr-tile" id="prTile3"></div>
+        </div>
+      </div>
+
+      <div class="pr-hit-line">
+        <span>HIT HERE</span>
+      </div>
+
+      <div class="pr-controls">
+        ${PR_LANES.map((lane, index) => `
+          <button
+            type="button"
+            class="pr-control"
+            data-pr-lane="${index}"
+            style="--lane-color:${lane.color}"
+            onclick="pianoRushTap(${index})">
+            <strong>${lane.key}</strong>
+            <span>${lane.name}</span>
+          </button>
+        `).join('')}
+      </div>
+
+      <div id="prFeedback" class="pr-feedback">
+        Get ready!
+      </div>
+      <p class="pr-hint">
+        Keyboard: A · S · D · F
+      </p>
+    </div>
+  `);
+
+  pianoRushStartClock();
+  pianoRushInstallKeyboard();
+}
+
+function pianoRushNote(data = {}) {
+  if (!prStarted || !prState) return;
+
+  const lane = Number(data.lane);
+  const noteId = Number(data.noteId);
+
+  if (
+    !Number.isInteger(lane) ||
+    lane < 0 ||
+    lane >= PR_LANES.length ||
+    !Number.isInteger(noteId)
+  ) {
+    return;
+  }
+
+  // Ignore duplicate or older note events.
+  if (prState.noteId !== null && noteId <= prState.noteId) {
+    return;
+  }
+
+  prState.lane = lane;
+  prState.noteId = noteId;
+  prState.score = Number(data.score ?? prState.score);
+  prState.noteDurationMs =
+    Number(data.noteDurationMs) || 1800;
+  prState.locked = false;
+
+  const score = document.querySelector('#prScore');
+  if (score) score.textContent = prState.score;
+
+  document.querySelectorAll('.pr-tile').forEach(tile => {
+    tile.classList.remove('active');
+    tile.textContent = '';
+  });
+
+  const tile = document.querySelector(`#prTile${lane}`);
+  if (tile) {
+    tile.textContent = '♪';
+    tile.classList.add('active');
+
+    // Restart the falling animation for the new tile.
+    tile.style.animation = 'none';
+    void tile.offsetWidth;
+    tile.style.animation = '';
+    tile.style.setProperty(
+      '--note-duration',
+      `${prState.noteDurationMs}ms`
+    );
+  }
+
+  document.querySelectorAll('.pr-lane').forEach(el => {
+    el.classList.remove('target');
+  });
+
+  document.querySelector(`.pr-lane[data-lane="${lane}"]`)
+    ?.classList.add('target');
+
+  document.querySelectorAll('.pr-control').forEach(button => {
+    button.disabled = false;
+  });
+
+  const feedback = document.querySelector('#prFeedback');
+  if (feedback) {
+    feedback.textContent = 'Hit the matching key!';
+    feedback.className = 'pr-feedback';
+  }
+}
+
+function pianoRushTap(lane) {
+  if (
+    !socket?.connected ||
+    !prStarted ||
+    !prState ||
+    prState.locked ||
+    prState.noteId === null
+  ) {
+    return;
+  }
+
+  if (!Number.isInteger(Number(lane)) || lane < 0 || lane > 3) {
+    return;
+  }
+
+  socket.emit('input', {
+    type: 'pianorush:tap',
+    lane: Number(lane),
+    noteId: prState.noteId
+  });
+}
+
+function pianoRushHit(data = {}) {
+  if (!prState) return;
+
+  prState.score = Number(data.score) || 0;
+
+  const score = document.querySelector('#prScore');
+  if (score) score.textContent = prState.score;
+
+  const feedback = document.querySelector('#prFeedback');
+  if (feedback) {
+    feedback.textContent = 'Perfect! 🎵 +1';
+    feedback.className = 'pr-feedback hit';
+  }
+
+  const lane = Number(data.lane);
+  const laneElement = document.querySelector(
+    `.pr-lane[data-lane="${lane}"]`
+  );
+
+  if (laneElement) {
+    laneElement.classList.remove('hit');
+    void laneElement.offsetWidth;
+    laneElement.classList.add('hit');
+  }
+}
+
+function pianoRushMiss(data = {}) {
+  if (!prState) return;
+
+  // The server keeps the same note active.
+  // Do not remove the tile or change its note ID.
+  const feedback = document.querySelector('#prFeedback');
+  if (feedback) {
+    feedback.textContent = 'Wrong key! Try the highlighted lane.';
+    feedback.className = 'pr-feedback miss';
+  }
+
+  const lane = Number(data.correctLane);
+  document.querySelectorAll('.pr-lane').forEach(el => {
+    el.classList.remove('target');
+  });
+
+  document.querySelector(`.pr-lane[data-lane="${lane}"]`)
+    ?.classList.add('target');
+}
+
+function pianoRushStartClock() {
+  clearInterval(prClock);
+
+  function update() {
+    if (!prState) {
+      clearInterval(prClock);
+      prClock = null;
+      return;
+    }
+
+    const remaining = Math.max(
+      0,
+      prState.endsAt - Date.now()
+    );
+
+    const timer = document.querySelector('#prTimer');
+    const progress = document.querySelector('#prProgressFill');
+
+    if (timer) {
+      timer.textContent = `${Math.ceil(remaining / 1000)}s`;
+      timer.classList.toggle('urgent', remaining <= 10000);
+    }
+
+    if (progress) {
+      progress.style.width =
+        `${Math.max(0, Math.min(100,
+          remaining / prState.durationMs * 100
+        ))}%`;
+    }
+
+    if (remaining <= 0) {
+      document.querySelectorAll('.pr-control').forEach(button => {
+        button.disabled = true;
+      });
+    }
+  }
+
+  update();
+  prClock = setInterval(update, 100);
+}
+
+function pianoRushInstallKeyboard() {
+  pianoRushRemoveKeyboard();
+
+  const keys = {
+    a: 0,
+    s: 1,
+    d: 2,
+    f: 3
+  };
+
+  prKeyHandler = event => {
+    if (
+      event.repeat ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (
+        target.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+      )
+    ) {
+      return;
+    }
+
+    const lane = keys[event.key.toLowerCase()];
+    if (lane === undefined) return;
+
+    event.preventDefault();
+    pianoRushTap(lane);
+  };
+
+  window.addEventListener('keydown', prKeyHandler);
+}
+
+function pianoRushRemoveKeyboard() {
+  if (prKeyHandler) {
+    window.removeEventListener('keydown', prKeyHandler);
+    prKeyHandler = null;
+  }
+}
+
+function pianoRushStop() {
+  clearInterval(prClock);
+  prClock = null;
+
+  pianoRushRemoveKeyboard();
+
+  prState = null;
+  prStarted = false;
+}
