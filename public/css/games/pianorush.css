@@ -338,3 +338,73 @@
     animation-duration: 1ms;
   }
 }
+
+
+/* ==========================================
+   CONTINUOUS FIVE-TILE PIANO QUEUE
+========================================== */
+
+.pr-lane {
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .pr-notes {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  
+  .pr-note {
+    position: absolute;
+    left: 5%;
+    top: calc((4 - var(--queue-index)) * 20% + 2%);
+    width: 90%;
+    height: 16%;
+    display: grid;
+    place-items: center;
+  
+    border-radius: 9px;
+    background: var(--lane-color);
+    color: white;
+  
+    font-size: clamp(20px, 4vw, 35px);
+    font-weight: 800;
+  
+    box-shadow:
+      0 5px 0 #0003,
+      0 0 15px #ffffff30;
+  
+    transition: top .22s cubic-bezier(.2,.75,.3,1);
+  }
+  
+  /* The tile at the hit line is highlighted. */
+  .pr-note-target {
+    outline: 3px solid white;
+    outline-offset: -4px;
+    box-shadow:
+      0 0 0 3px var(--lane-color),
+      0 0 18px #ffffff70;
+    z-index: 2;
+  }
+  
+  /* Correct-hit feedback. */
+  .pr-lane.hit {
+    animation: pr-lane-hit .16s ease-out;
+  }
+  
+  @keyframes pr-lane-hit {
+    50% {
+      filter: brightness(1.7);
+    }
+  }
+  
+  /* Keep all five tiles visible on smaller phones. */
+  @media (max-width: 420px) {
+    .pr-note {
+      left: 4%;
+      width: 92%;
+      font-size: 22px;
+    }
+  }

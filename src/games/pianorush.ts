@@ -6,10 +6,15 @@ const COUNTDOWN_SECONDS = 3;
 const LANE_COUNT = 4;
 const NOTE_DURATION_MS = 1800;
 
+type PianoNote = {
+  lane: number;
+  noteId: number;
+};
+
 type PianoPlayerState = {
   score: number;
-  currentLane: number;
-  noteId: number;
+  notes: PianoNote[];
+  nextNoteId: number;
 };
 
 type PianoRushState = {
@@ -56,14 +61,21 @@ export function createPianoRushGame({
 
     if (!playerState || !player?.sock) return;
 
-    // The current tile remains active until the correct lane is pressed.
     io.to(player.sock).emit('pianorush:note', {
-      lane: playerState.currentLane,
-      noteId: playerState.noteId,
+      notes: playerState.notes,
+      lane: playerState.notes[0]?.lane,
+      noteId: playerState.notes[0]?.noteId,
       score: playerState.score,
       remainingMs: Math.max(0, state.endsAt - Date.now()),
       noteDurationMs: NOTE_DURATION_MS,
     });
+  }
+
+  function createNote(playerState: PianoPlayerState): PianoNote {
+    return {
+      lane: randomInt(LANE_COUNT),
+      noteId: playerState.nextNoteId++,
+    };
   }
 
   async function play(room: Room) {
@@ -81,11 +93,18 @@ export function createPianoRushGame({
     (room as any).pianoRush = state;
 
     for (const player of participants) {
-      state.players.set(player.id, {
+      const playerState: PianoPlayerState = {
         score: 0,
-        currentLane: randomInt(LANE_COUNT),
-        noteId: 1,
-      });
+        notes: [],
+        nextNoteId: 1,
+      };
+
+      // Put five notes on the board before gameplay starts.
+      for (let i = 0; i < 5; i++) {
+        playerState.notes.push(createNote(playerState));
+      }
+
+      state.players.set(player.id, playerState);
     }
 
     // Three-second countdown.
@@ -173,44 +192,42 @@ export function createPianoRushGame({
     if (!playerState || !player?.sock) return;
 
     const lane = Number(event.lane);
+    const currentNote = playerState.notes[0];
 
     if (
       !Number.isInteger(lane) ||
       lane < 0 ||
-      lane >= LANE_COUNT
+      lane >= LANE_COUNT ||
+      !currentNote
     ) {
       return;
     }
 
-    // Ignore stale or duplicate taps.
-    if (
-      event.noteId !== undefined &&
-      Number(event.noteId) !== playerState.noteId
-    ) {
-      return;
-    }
+    // Ignore stale or duplicate tile presses.
+    if (Number(event.noteId) !== currentNote.noteId) return;
 
-    if (lane !== playerState.currentLane) {
-      // Wrong key: keep the same tile active.
+    if (lane !== currentNote.lane) {
+      // Wrong key: keep the front tile and the entire queue unchanged.
       io.to(player.sock).emit('pianorush:miss', {
         lane,
-        correctLane: playerState.currentLane,
-        noteId: playerState.noteId,
+        correctLane: currentNote.lane,
+        noteId: currentNote.noteId,
         score: playerState.score,
       });
 
       return;
     }
 
-    // Correct key: score a point and advance to the next tile.
+    // Correct key: remove only the front tile.
     playerState.score += 1;
-    playerState.noteId += 1;
+    playerState.notes.shift();
 
-    playerState.currentLane = randomInt(LANE_COUNT);
+    // Refill the back of the queue immediately.
+    playerState.notes.push(createNote(playerState));
 
     io.to(player.sock).emit('pianorush:hit', {
       lane,
-      noteId: playerState.noteId - 1,
+      noteId: currentNote.noteId,
       score: playerState.score,
     });
 
@@ -229,8 +246,9 @@ export function createPianoRushGame({
     if (!playerState) return null;
 
     return {
-      lane: playerState.currentLane,
-      noteId: playerState.noteId,
+      notes: playerState.notes,
+      lane: playerState.notes[0]?.lane,
+      noteId: playerState.notes[0]?.noteId,
       score: playerState.score,
       remainingMs: Math.max(0, state.endsAt - Date.now()),
       noteDurationMs: NOTE_DURATION_MS,

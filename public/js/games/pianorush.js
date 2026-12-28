@@ -48,6 +48,7 @@ function pianoRushStart(data = {}) {
     durationMs: Number(data.durationMs) || 60000,
     lane: null,
     noteId: null,
+    notes: [],
     noteDurationMs: 1800,
     locked: false
   };
@@ -78,20 +79,20 @@ function pianoRushStart(data = {}) {
 
       <div class="pr-board">
         <div class="pr-lane" data-lane="0">
-          <div class="pr-lane-key">A</div>
-          <div class="pr-tile" id="prTile0"></div>
+            <div class="pr-lane-key">A</div>
+            <div class="pr-notes" id="prNotes0"></div>
         </div>
         <div class="pr-lane" data-lane="1">
-          <div class="pr-lane-key">S</div>
-          <div class="pr-tile" id="prTile1"></div>
+            <div class="pr-lane-key">S</div>
+            <div class="pr-notes" id="prNotes1"></div>
         </div>
         <div class="pr-lane" data-lane="2">
-          <div class="pr-lane-key">D</div>
-          <div class="pr-tile" id="prTile2"></div>
+            <div class="pr-lane-key">D</div>
+            <div class="pr-notes" id="prNotes2"></div>
         </div>
         <div class="pr-lane" data-lane="3">
-          <div class="pr-lane-key">F</div>
-          <div class="pr-tile" id="prTile3"></div>
+            <div class="pr-lane-key">F</div>
+            <div class="pr-notes" id="prNotes3"></div>
         </div>
       </div>
 
@@ -127,93 +128,96 @@ function pianoRushStart(data = {}) {
 }
 
 function pianoRushNote(data = {}) {
-  if (!prStarted || !prState) return;
-
-  const lane = Number(data.lane);
-  const noteId = Number(data.noteId);
-
-  if (
-    !Number.isInteger(lane) ||
-    lane < 0 ||
-    lane >= PR_LANES.length ||
-    !Number.isInteger(noteId)
-  ) {
-    return;
+    if (!prStarted || !prState) return;
+  
+    const notes = Array.isArray(data.notes) ? data.notes : [];
+  
+    if (!notes.length) return;
+  
+    const firstNote = notes[0];
+    const noteId = Number(firstNote.noteId);
+  
+    if (
+      !Number.isInteger(noteId) ||
+      !Number.isInteger(Number(firstNote.lane)) ||
+      Number(firstNote.lane) < 0 ||
+      Number(firstNote.lane) > 3
+    ) {
+      return;
+    }
+  
+    // Ignore stale queue updates.
+    if (prState.noteId !== null && noteId < prState.noteId) {
+      return;
+    }
+  
+    prState.notes = notes;
+    prState.lane = Number(firstNote.lane);
+    prState.noteId = noteId;
+    prState.score = Number(data.score ?? prState.score);
+    prState.locked = false;
+  
+    const score = document.querySelector('#prScore');
+    if (score) score.textContent = prState.score;
+  
+    // Render all five queued tiles across the four lanes.
+    for (let lane = 0; lane < 4; lane++) {
+      const container = document.querySelector(`#prNotes${lane}`);
+      if (!container) continue;
+  
+      const laneNotes = notes
+        .map((note, index) => ({ ...note, queueIndex: index }))
+        .filter(note => Number(note.lane) === lane);
+  
+      container.innerHTML = laneNotes.map(note => `
+        <div
+          class="pr-note ${note.queueIndex === 0 ? 'pr-note-target' : ''}"
+          data-note-id="${Number(note.noteId)}"
+          style="--queue-index:${note.queueIndex}">
+          ♪
+        </div>
+      `).join('');
+    }
+  
+    document.querySelectorAll('.pr-lane').forEach(el => {
+      el.classList.remove('target');
+    });
+  
+    document.querySelector(
+      `.pr-lane[data-lane="${prState.lane}"]`
+    )?.classList.add('target');
+  
+    document.querySelectorAll('.pr-control').forEach(button => {
+      button.disabled = false;
+    });
+  
+    const feedback = document.querySelector('#prFeedback');
+    if (feedback) {
+      feedback.textContent = 'Hit the front tile!';
+      feedback.className = 'pr-feedback';
+    }
   }
-
-  // Ignore duplicate or older note events.
-  if (prState.noteId !== null && noteId <= prState.noteId) {
-    return;
-  }
-
-  prState.lane = lane;
-  prState.noteId = noteId;
-  prState.score = Number(data.score ?? prState.score);
-  prState.noteDurationMs =
-    Number(data.noteDurationMs) || 1800;
-  prState.locked = false;
-
-  const score = document.querySelector('#prScore');
-  if (score) score.textContent = prState.score;
-
-  document.querySelectorAll('.pr-tile').forEach(tile => {
-    tile.classList.remove('active');
-    tile.textContent = '';
-  });
-
-  const tile = document.querySelector(`#prTile${lane}`);
-  if (tile) {
-    tile.textContent = '♪';
-    tile.classList.add('active');
-
-    // Restart the falling animation for the new tile.
-    tile.style.animation = 'none';
-    void tile.offsetWidth;
-    tile.style.animation = '';
-    tile.style.setProperty(
-      '--note-duration',
-      `${prState.noteDurationMs}ms`
-    );
-  }
-
-  document.querySelectorAll('.pr-lane').forEach(el => {
-    el.classList.remove('target');
-  });
-
-  document.querySelector(`.pr-lane[data-lane="${lane}"]`)
-    ?.classList.add('target');
-
-  document.querySelectorAll('.pr-control').forEach(button => {
-    button.disabled = false;
-  });
-
-  const feedback = document.querySelector('#prFeedback');
-  if (feedback) {
-    feedback.textContent = 'Hit the matching key!';
-    feedback.className = 'pr-feedback';
-  }
-}
 
 function pianoRushTap(lane) {
-  if (
-    !socket?.connected ||
-    !prStarted ||
-    !prState ||
-    prState.locked ||
-    prState.noteId === null
-  ) {
-    return;
-  }
+    if (
+        !socket?.connected ||
+        !prStarted ||
+        !prState ||
+        prState.locked ||
+        prState.noteId === null
+    ) {
+        return;
+    }
 
-  if (!Number.isInteger(Number(lane)) || lane < 0 || lane > 3) {
-    return;
-  }
+    if (!Number.isInteger(Number(lane)) || lane < 0 || lane > 3) {
+        return;
+    }
 
-  socket.emit('input', {
-    type: 'pianorush:tap',
-    lane: Number(lane),
-    noteId: prState.noteId
-  });
+    socket.emit('input', {
+        type: 'pianorush:tap',
+        lane: Number(lane),
+        noteId: prState.noteId
+    });
 }
 
 function pianoRushHit(data = {}) {
@@ -243,24 +247,26 @@ function pianoRushHit(data = {}) {
 }
 
 function pianoRushMiss(data = {}) {
-  if (!prState) return;
-
-  // The server keeps the same note active.
-  // Do not remove the tile or change its note ID.
-  const feedback = document.querySelector('#prFeedback');
-  if (feedback) {
-    feedback.textContent = 'Wrong key! Try the highlighted lane.';
-    feedback.className = 'pr-feedback miss';
+    if (!prState) return;
+  
+    // The queue is not changed on a wrong key.
+    const feedback = document.querySelector('#prFeedback');
+  
+    if (feedback) {
+      feedback.textContent = 'Wrong key! Hit the front tile correctly.';
+      feedback.className = 'pr-feedback miss';
+    }
+  
+    const lane = Number(data.correctLane);
+  
+    document.querySelectorAll('.pr-lane').forEach(el => {
+      el.classList.remove('target');
+    });
+  
+    document.querySelector(
+      `.pr-lane[data-lane="${lane}"]`
+    )?.classList.add('target');
   }
-
-  const lane = Number(data.correctLane);
-  document.querySelectorAll('.pr-lane').forEach(el => {
-    el.classList.remove('target');
-  });
-
-  document.querySelector(`.pr-lane[data-lane="${lane}"]`)
-    ?.classList.add('target');
-}
 
 function pianoRushStartClock() {
   clearInterval(prClock);
