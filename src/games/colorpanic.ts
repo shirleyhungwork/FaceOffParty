@@ -38,29 +38,25 @@ function randomIndex(max: number) {
   return Math.floor(Math.random() * max);
 }
 
+
 function makeQuestion(): Question {
-  const answerIndex = randomIndex(COLORS.length);
-  const wordIndex = (
-    answerIndex + 1 + randomIndex(COLORS.length - 1)
-  ) % COLORS.length;
-
-  const answer = COLORS[answerIndex].name;
-  const word = COLORS[wordIndex].name;
-
-  let wrongIndex = randomIndex(COLORS.length);
-
-  while (wrongIndex === answerIndex) {
-    wrongIndex = randomIndex(COLORS.length);
+    const answerIndex = randomIndex(COLORS.length);
+  
+    let wordIndex = randomIndex(COLORS.length - 1);
+    if (wordIndex >= answerIndex) wordIndex++;
+  
+    const answer = COLORS[answerIndex].name;
+    const word = COLORS[wordIndex].name;
+  
+    const choices = [word, answer];
+  
+    if (randomIndex(2) === 1) {
+      choices.reverse();
+    }
+  
+    return { word, answer, choices };
   }
-
-  const choices = [answer, COLORS[wrongIndex].name];
-
-  if (randomIndex(2) === 1) {
-    choices.reverse();
-  }
-
-  return { word, answer, choices };
-}
+  
 
 export function createColorPanicGame({io,sleep,points}: {io: any;sleep: (ms: number) => Promise<unknown>;points: number[];}) {
   function sendQuestion(
