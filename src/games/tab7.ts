@@ -285,7 +285,14 @@ export function createTab7Game({ io, sleep, points, turnMs = 5000 }: Tab7Depende
       await sleep(1000);
     }
 
-    const participants = [...room.players.values()].map(player => player.id);
+    // Only include players who are still connected and active.
+    const participants = [...room.players.values()]
+    .filter(player =>
+      player.online &&
+      !player.reconnecting &&
+      !!player.sock
+    )
+    .map(player => player.id);
     return new Promise<Tab7Result[]>(resolve => {
       const state: Tab7State = {
         active: participants,
