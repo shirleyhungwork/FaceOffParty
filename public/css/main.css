@@ -1674,3 +1674,279 @@ body,
     animation: none !important;
   }
 }
+
+
+/* ==========================================
+   QUICK DRAW — JELLY ARCADE ANIMATIONS
+========================================== */
+
+.qd-stage {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 8px 4px 14px;
+  text-align: center;
+  font-family: 'Fredoka', sans-serif;
+}
+
+.qd-title {
+  font-size: clamp(27px, 6vw, 36px);
+  font-weight: 800;
+  color: #d95b9e;
+  text-shadow: 0 3px 0 #ffe0ef;
+}
+
+.qd-subtitle {
+  margin: 5px 0 15px;
+  color: #76549b;
+  font-weight: 600;
+}
+
+.qd-arena {
+  position: relative;
+  padding: 12px;
+  border-radius: 30px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 15% 15%, #fff 0 3%, transparent 4%),
+    linear-gradient(145deg, #ffe3f1, #e8ddff 55%, #d9f9f0);
+  border: 3px solid white;
+  box-shadow:
+    0 9px 0 #d9c2e8,
+    0 14px 25px rgba(130,85,150,.16),
+    inset 0 3px 8px white;
+  transition: background .25s ease, box-shadow .25s ease;
+}
+
+.qd-pad {
+  position: relative;
+  min-height: 230px;
+  margin: 0;
+  padding: 24px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  border: 4px solid rgba(255,255,255,.9);
+  border-radius: 25px;
+  color: white !important;
+  font-family: 'Fredoka', sans-serif;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  box-shadow:
+    0 9px 0 #bd72a7,
+    0 13px 20px rgba(90,50,100,.2),
+    inset 0 5px 9px rgba(255,255,255,.55);
+  transition:
+    background .25s ease,
+    transform .15s ease,
+    box-shadow .15s ease,
+    filter .2s ease;
+}
+
+.qd-pad strong {
+  color: white !important;
+  font-size: clamp(35px, 9vw, 55px);
+  line-height: 1.1;
+  letter-spacing: 1px;
+  text-shadow: 0 3px 0 rgba(80,30,80,.15);
+}
+
+.qd-pad small {
+  color: white !important;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.qd-pad-icon {
+  font-size: 43px;
+  line-height: 1.2;
+  filter: drop-shadow(0 4px 3px #0002);
+}
+
+/* Waiting — soft jelly breathing motion */
+.qd-pad.qd-wait,
+.qd-pad.qd-waiting {
+  background: linear-gradient(145deg, #b9a5f6, #9074dc);
+  animation: qd-wait-breathe 1.5s ease-in-out infinite;
+}
+
+@keyframes qd-wait-breathe {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow:
+      0 9px 0 #7054b3,
+      0 13px 20px #8f72cf35,
+      inset 0 5px 9px #ffffff80;
+  }
+  50% {
+    transform: scale(1.025);
+    box-shadow:
+      0 10px 0 #7054b3,
+      0 17px 28px #8f72cf55,
+      inset 0 6px 12px #ffffffaa;
+  }
+}
+
+/* GO — big, exciting green jelly burst */
+.qd-pad.qd-go {
+  background: linear-gradient(145deg, #79e6b8, #28bd8b);
+  border-color: white;
+  box-shadow:
+    0 10px 0 #15966b,
+    0 0 0 0 rgba(70,220,160,.5),
+    0 15px 30px rgba(40,180,130,.35),
+    inset 0 5px 10px rgba(255,255,255,.65);
+  animation: qd-go-burst .42s cubic-bezier(.2,1.5,.5,1) both,
+             qd-go-glow .8s ease-in-out infinite alternate;
+}
+
+.qd-go .qd-pad-icon {
+  animation: qd-lightning .45s ease-in-out infinite alternate;
+}
+
+@keyframes qd-go-burst {
+  0% {
+    transform: scale(.82);
+    filter: brightness(1.4);
+  }
+  65% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes qd-go-glow {
+  from {
+    box-shadow:
+      0 10px 0 #15966b,
+      0 8px 18px rgba(40,180,130,.25),
+      inset 0 5px 10px rgba(255,255,255,.65);
+  }
+  to {
+    box-shadow:
+      0 10px 0 #15966b,
+      0 0 28px rgba(50,220,150,.7),
+      inset 0 5px 14px rgba(255,255,255,.85);
+  }
+}
+
+@keyframes qd-lightning {
+  from { transform: rotate(-8deg) scale(.95); }
+  to { transform: rotate(8deg) scale(1.15); }
+}
+
+/* Player presses the pad */
+.qd-pad.qd-recorded {
+  background: linear-gradient(145deg, #a88cf3, #7957d4);
+  box-shadow:
+    0 5px 0 #6243a9,
+    inset 0 5px 10px rgba(255,255,255,.5);
+  animation: qd-recorded-pop .35s cubic-bezier(.2,1.5,.5,1);
+}
+
+@keyframes qd-recorded-pop {
+  0% { transform: scale(.9); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* False start */
+.qd-pad.qd-foul {
+  background: linear-gradient(145deg, #ff9dba, #ed648b);
+  box-shadow:
+    0 8px 0 #c64c75,
+    inset 0 5px 10px rgba(255,255,255,.55);
+  animation: qd-foul-shake .4s ease-in-out;
+}
+
+@keyframes qd-foul-shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-9px) rotate(-2deg); }
+  40% { transform: translateX(8px) rotate(2deg); }
+  60% { transform: translateX(-5px) rotate(-1deg); }
+  80% { transform: translateX(4px) rotate(1deg); }
+}
+
+/* Decorative floating sparkles */
+.qd-sparkle {
+  position: absolute;
+  z-index: 2;
+  color: white;
+  font-size: 25px;
+  pointer-events: none;
+  animation: qd-sparkle-float 2.5s ease-in-out infinite;
+}
+
+.qd-sparkle:nth-child(1) {
+  top: 15px;
+  left: 17px;
+}
+
+.qd-sparkle:nth-child(2) {
+  top: 45px;
+  right: 22px;
+  animation-delay: -.8s;
+}
+
+.qd-sparkle:nth-child(3) {
+  bottom: 15px;
+  left: 28px;
+  animation-delay: -1.4s;
+}
+
+@keyframes qd-sparkle-float {
+  0%, 100% {
+    opacity: .45;
+    transform: translateY(0) rotate(0) scale(.8);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-9px) rotate(35deg) scale(1.2);
+  }
+}
+
+.qd-message {
+  min-height: 32px;
+  margin: 13px 0 3px;
+  color: #76549b !important;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.qd-foul-arena {
+  background: linear-gradient(145deg, #ffe0e9, #ffcad9);
+}
+
+.qd-go-arena {
+  background: linear-gradient(145deg, #d7ffed, #c2f6df);
+}
+
+/* Mobile sizing */
+@media (max-width: 420px) {
+  .qd-stage {
+    padding: 4px 0 10px;
+  }
+
+  .qd-pad {
+    min-height: 205px;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .qd-pad,
+  .qd-pad *,
+  .qd-sparkle {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+

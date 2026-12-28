@@ -1,46 +1,99 @@
+
 'use strict';
 
-function quickDrawWait(){
+function quickDrawWait() {
   gameLocked = false;
 
   show(`
-    <h2>Quick Draw</h2>
-    <p>Wait for green. An early tap is a FOUL!</p>
-    <div class="pad" id="gamePad" style="background:var(--ac2)">
-      WAIT…
+    <div class="qd-stage">
+      <div class="qd-title">⚡ Quick Draw</div>
+      <div class="qd-subtitle">Stay focused... wait for GO!</div>
+
+      <div class="qd-arena qd-wait" id="qdArena">
+        <div class="qd-sparkle">✦</div>
+        <div class="qd-sparkle">✧</div>
+        <div class="qd-sparkle">✦</div>
+
+        <div class="pad qd-pad" id="gamePad">
+          <span class="qd-pad-icon">🤫</span>
+          <strong>WAIT...</strong>
+          <small>Don't tap yet!</small>
+        </div>
+      </div>
+
+      <p id="toast" class="qd-message">Ready... steady... 🎯</p>
     </div>
-    <p id="toast">Don't tap yet!</p>
   `);
 
   $('#gamePad').onpointerdown = () => {
-    if(gameLocked) return;
+    if (gameLocked) return;
 
     gameLocked = true;
-    socket.emit('input', {type:'tap'});
 
-    $('#gamePad').textContent = 'FOUL!';
-    $('#gamePad').style.background = 'var(--bad)';
-    $('#toast').textContent = 'False start! You are disqualified this round.';
+    socket.emit('input', { type: 'tap' });
+
+    const pad = $('#gamePad');
+    const arena = $('#qdArena');
+
+    pad.classList.remove('qd-waiting');
+    pad.classList.add('qd-foul');
+    pad.innerHTML = `
+      <span class="qd-pad-icon">💥</span>
+      <strong>TOO SOON!</strong>
+      <small>False start!</small>
+    `;
+
+    arena?.classList.add('qd-foul-arena');
+
+    const toast = $('#toast');
+    if (toast) {
+      toast.textContent = 'Oops! You jumped the gun!';
+    }
   };
 }
 
-function quickDrawGo(){
+function quickDrawGo() {
+  gameLocked = false;
+
   const pad = $('#gamePad');
-  if(!pad) return;
+  if (!pad) return;
 
-  // Do not unlock a player who already committed a false start.
-  if(gameLocked) return;
+  const arena = $('#qdArena');
 
-  pad.style.background = 'var(--ok)';
-  pad.textContent = 'TAP NOW!';
+  pad.classList.remove('qd-waiting', 'qd-foul');
+  pad.classList.add('qd-go');
 
-  $('#toast').textContent = 'Tap as quickly as you can!';
+  arena?.classList.remove('qd-foul-arena');
+  arena?.classList.add('qd-go-arena');
+
+  pad.innerHTML = `
+    <span class="qd-pad-icon">⚡</span>
+    <strong>GO!</strong>
+    <small>TAP NOW!</small>
+  `;
+
+  const toast = $('#toast');
+  if (toast) {
+    toast.textContent = 'QUICK! QUICK! QUICK!';
+  }
 
   pad.onpointerdown = () => {
-    if(gameLocked) return;
+    if (gameLocked) return;
 
     gameLocked = true;
-    socket.emit('input', {type:'tap'});
-    pad.textContent = 'RECORDED!';
+    socket.emit('input', { type: 'tap' });
+
+    pad.classList.remove('qd-go');
+    pad.classList.add('qd-recorded');
+
+    pad.innerHTML = `
+      <span class="qd-pad-icon">🎉</span>
+      <strong>RECORDED!</strong>
+      <small>Nice reaction!</small>
+    `;
+
+    if (toast) {
+      toast.textContent = 'Great reflexes! ✨';
+    }
   };
 }
