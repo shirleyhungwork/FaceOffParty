@@ -1,125 +1,115 @@
 
 'use strict';
 
-function tapFrenzyStart(data){
-  gameLocked=false;
-  tapCount=0;
 
-  const duration=Number(data?.ms)||10000;
-  const end=Date.now()+duration;
+function tapFrenzyStart(data) {
+  gameLocked = false;
+  tapCount = 0;
+
+  const duration = Number(data?.ms) || 10000;
+  const end = Date.now() + duration;
 
   show(`
-    <style>
-      #gamePad{
-        position:relative;
-        overflow:hidden;
-        touch-action:none;
-        user-select:none;
-        -webkit-user-select:none;
-        -webkit-touch-callout:none;
-        transition:transform .08s ease,filter .08s ease;
-      }
+    <div class="tf-stage">
+      <h2 class="tf-title">👆 Tap Frenzy</h2>
+      <p class="tf-instruction">Tap as many times as you can!</p>
 
-      #gamePad.tf-pressed{
-        transform:scale(.96);
-        filter:brightness(.85);
-      }
+      <div class="tf-score-card">
+        <small>YOUR TAPS</small>
+        <strong id="tfScore">0</strong>
+      </div>
 
-      .tf-float{
-        position:absolute;
-        z-index:2;
-        pointer-events:none;
-        font-size:26px;
-        font-weight:950;
-        color:#fff;
-        text-shadow:0 2px 5px #0005;
-        animation:tf-float-up .65s ease-out forwards;
-      }
+      <div class="tf-clock" id="tapClock">
+        ${(duration / 1000).toFixed(1)}s
+      </div>
 
-      @keyframes tf-float-up{
-        0%{
-          opacity:1;
-          transform:translate(-50%,0) scale(.8);
-        }
-        30%{
-          transform:translate(-50%,-15px) scale(1.2);
-        }
-        100%{
-          opacity:0;
-          transform:translate(-50%,-65px) scale(1);
-        }
-      }
-    </style>
+      <div class="pad tf-pad" id="gamePad">
+        <span class="tf-pad-icon">👆</span>
+        <strong>TAP!</strong>
+        <small>Go crazy!</small>
+      </div>
 
-    <h2>Tap Frenzy</h2>
-    <p>Tap as many times as you can!</p>
-
-    <div class="big" id="tapClock">
-      ${(duration/1000).toFixed(1)}s
+      <p id="toast" class="tf-message">Ready, set, tap! ✨</p>
     </div>
-
-    <div class="pad" id="gamePad"
-      style="background:var(--ac)">
-      TAP!
-    </div>
-
-    <p id="toast">Go!</p>
   `);
 
-  const pad=$('#gamePad');
+  const pad = $('#gamePad');
 
-  pad.onpointerdown=(event)=>{
+  pad.onpointerdown = event => {
     event.preventDefault();
 
-    if(gameLocked)return;
+    if (gameLocked) return;
 
     tapCount++;
-    socket.emit('input',{type:'tap'});
+    socket.emit('input', { type: 'tap' });
 
-    // Button press animation.
+    const score = $('#tfScore');
+    if (score) {
+      score.textContent = tapCount;
+      score.classList.remove('tf-score-pop');
+      void score.offsetWidth;
+      score.classList.add('tf-score-pop');
+    }
+
+    pad.classList.remove('tf-pressed');
+    void pad.offsetWidth;
     pad.classList.add('tf-pressed');
 
     clearTimeout(pad.pressTimer);
-
-    pad.pressTimer=setTimeout(()=>{
+    pad.pressTimer = setTimeout(() => {
       pad.classList.remove('tf-pressed');
-    },90);
+    }, 110);
 
-    // Floating +1 animation.
-    const rect=pad.getBoundingClientRect();
-    const float=document.createElement('span');
+    const rect = pad.getBoundingClientRect();
+    const float = document.createElement('span');
 
-    float.className='tf-float';
-    float.textContent='+1';
-
-    float.style.left=
-      `${event.clientX-rect.left}px`;
-
-    float.style.top=
-      `${event.clientY-rect.top}px`;
+    float.className = 'tf-float';
+    float.textContent = '+1';
+    float.style.left = `${event.clientX - rect.left}px`;
+    float.style.top = `${event.clientY - rect.top}px`;
 
     pad.appendChild(float);
 
-    float.addEventListener('animationend',()=>{
+    float.addEventListener('animationend', () => {
       float.remove();
-    },{once:true});
+    }, { once: true });
+
+    if ($('#toast')) {
+      $('#toast').textContent = 'Keep going! 💖';
+    }
   };
 
   clearInterval(gameTimer);
 
-  gameTimer=setInterval(()=>{
-    const left=end-Date.now();
+  gameTimer = setInterval(() => {
+    const left = end - Date.now();
 
-    if(left<=0){
-      gameLocked=true;
+    if (left <= 0) {
+      gameLocked = true;
       clearInterval(gameTimer);
 
-      $('#tapClock').textContent='0.0s';
-      pad.textContent='Time!';
-      pad.onpointerdown=null;
-    }else{
-      $('#tapClock').textContent=
-        (left/1000).toFixed(1)+'s';
+      $('#tapClock').textContent = '0.0s';
+      pad.onpointerdown = null;
+
+      pad.classList.remove('tf-pressed');
+      pad.classList.add('tf-timeup');
+
+      pad.innerHTML = `
+        <span class="tf-pad-icon">🏆</span>
+        <strong>TIME UP!</strong>
+        <small>${tapCount} taps!</small>
+      `;
+
+      if ($('#toast')) {
+        $('#toast').textContent = 'Amazing tapping! 🎉';
+      }
+    } else {
+      $('#tapClock').textContent = (left / 1000).toFixed(1) + 's';
+
+      if (left <= 3000) {
+        $('#tapClock').classList.add('tf-clock-urgent');
+      }
     }
-  },50);
+  }, 50);
 }
+
