@@ -1230,3 +1230,61 @@ body,
     min-height: 100dvh;
   }
 }
+
+
+
+/* ==========================================
+   MOBILE — RESTORE ANIMATED JELLY BACKGROUND
+========================================== */
+@media screen and (max-width: 700px) {
+
+  html {
+    min-height: 100%;
+    background-color: #e5fbff;
+    background-image:
+      radial-gradient(ellipse at 10% 15%, #8ce9e5 0%, transparent 38%),
+      radial-gradient(ellipse at 85% 12%, #a8baff 0%, transparent 40%),
+      radial-gradient(ellipse at 80% 85%, #c6f28c 0%, transparent 38%),
+      radial-gradient(ellipse at 12% 85%, #ffd18b 0%, transparent 38%),
+      linear-gradient(135deg, #e5fbff, #e9eaff 50%, #eaffed);
+  }
+
+  body {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    background:
+      radial-gradient(ellipse at 10% 15%, #8ce9e5 0%, transparent 38%),
+      radial-gradient(ellipse at 85% 12%, #a8baff 0%, transparent 40%),
+      radial-gradient(ellipse at 80% 85%, #c6f28c 0%, transparent 38%),
+      radial-gradient(ellipse at 12% 85%, #ffd18b 0%, transparent 38%),
+      linear-gradient(135deg, #e5fbff, #e9eaff 50%, #eaffed) !important;
+
+    background-size: 180% 180%;
+    background-attachment: scroll !important;
+    animation: jelly-background-drift 18s ease-in-out infinite alternate !important;
+  }
+
+  /* Restore floating jelly blobs without fixed positioning */
+  body::before,
+  body::after {
+    position: absolute !important;
+    display: block !important;
+    animation-play-state: running !important;
+    pointer-events: none;
+  }
+
+  body::before {
+    animation: jelly-blob-one 12s ease-in-out infinite alternate !important;
+  }
+
+  body::after {
+    animation: jelly-blob-two 15s ease-in-out infinite alternate !important;
+  }
+
+  #ui {
+    position: relative;
+    z-index: 1;
+  }
+}
