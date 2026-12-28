@@ -319,18 +319,22 @@ function connectSocket(onConnected){
 
     if(showingFinal)return;
 
+        // Reset the start lock as soon as the server returns to the lobby,
+    // even while the final-results screen is still being displayed.
     if(room.state==='lobby'){
-      // Allow the host to start another session.
       startRequestPending = false;
-    
-      // Reset ready-check UI state for the next session.
+
       gameReadySubmitted = false;
       gameReadySubmitting = false;
       gameReadyPlayers = [];
-    
+
+      if(showingFinal)return;
+
       renderLobby();
       return;
     }
+
+    if(showingFinal)return;
 
     if(room.state==='playing'){
       if(room.activeGame){
@@ -481,10 +485,10 @@ function connectSocket(onConnected){
   socket.on('mastermind:error', mastermindError);
   socket.on('mastermind:secret', mastermindSecret);
 
-  socket.on('colorpanic:countdown', colorPanicCountdown);
-  socket.on('colorpanic:start', colorPanicStart);
-  socket.on('colorpanic:question', colorPanicQuestion);
-  socket.on('colorpanic:answer-result', colorPanicAnswerResult);
+  socket.on('colorpanic:countdown', data => colorPanicCountdown(data));
+  socket.on('colorpanic:start', data => colorPanicStart(data));
+  socket.on('colorpanic:question', data => colorPanicQuestion(data));
+  socket.on('colorpanic:answer-result', data => colorPanicAnswerResult(data));
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
@@ -2037,25 +2041,32 @@ function gameIntro(data){
       `
     },
 
-    colorpanic:{
+    colorpanic: {
       instruction:
-        'Look at the colour of the text, NOT the word itself! Choose the correct font colour from the two answers. Score as many correct answers as possible in 60 seconds.',
-      visual:`
+        'Look at the WORD, but ignore what it says! Choose the actual FONT COLOUR. Answer as many questions correctly as you can in 60 seconds.',
+      visual: `
         <div style="
-          background:white;
-          padding:25px;
-          border-radius:20px;
-          font-size:42px;
-          font-weight:900;
-          color:#ef4444;
+          display:flex;
+          flex-direction:column;
+          align-items:center;
+          gap:12px;
+          font-family:'Fredoka',sans-serif;
         ">
-          GREEN
+          <div style="font-size:46px;font-weight:800;color:#ef4444">
+            GREEN
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+            <span style="padding:12px 20px;border-radius:14px;background:#a88bff;color:white">
+              GREEN
+            </span>
+            <span style="padding:12px 20px;border-radius:14px;background:#ff9cc8;color:white">
+              RED
+            </span>
+          </div>
+          <div style="font-size:15px">Choose RED — the font colour!</div>
         </div>
-        <p style="font-weight:800;color:#ef4444">
-          Answer: RED!
-        </p>
       `
-    }
+    },
   };
 
   const demo=demos[currentGame]||{
@@ -2384,10 +2395,18 @@ function sessionEnd(data){
 
 
 function returnToLobby(){
-  showingFinal=false;
+  showingFinal = false;
+  startRequestPending = false;
 
-  if(roomSnapshot)renderLobby();
-  else landing();
+  gameReadySubmitted = false;
+  gameReadySubmitting = false;
+  gameReadyPlayers = [];
+
+  if(roomSnapshot) {
+    renderLobby();
+  } else {
+    landing();
+  }
 }
 
 

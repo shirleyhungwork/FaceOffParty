@@ -101,23 +101,25 @@ export function createColorPanicGame({io,sleep,points}: {io: any;sleep: (ms: num
       state.scores.set(p.id, 0);
     });
 
-    io.to(room.code).emit('colorpanic:countdown', {
-      seconds: 3
-    });
-
-    await sleep(3000);
+    // Show a real 3-2-1 countdown, one second per number.
+    for (let seconds = 3; seconds >= 1; seconds--) {
+        io.to(room.code).emit('colorpanic:countdown', { seconds });
+        await sleep(1000);
+    }
 
     state.startedAt = Date.now();
     state.endsAt = state.startedAt + DURATION_MS;
 
-    for (const p of participants) {
-      sendQuestion(room, state, p.id);
-    }
-
+    // Send the official timer before the first question so the
+    // client never briefly initializes with an empty end time.
     io.to(room.code).emit('colorpanic:start', {
       durationMs: DURATION_MS,
       endsAt: state.endsAt
     });
+
+    for (const p of participants) {
+      sendQuestion(room, state, p.id);
+    }
 
     state.timer = setTimeout(() => {
       state.finished = true;

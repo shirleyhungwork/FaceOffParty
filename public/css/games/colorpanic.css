@@ -173,4 +173,55 @@
       font-size: 19px;
     }
   }
+
+/* Keep Color Panic's layout stable on laptop screens. */
+.cp-screen {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 8px 12px;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
   
+  .cp-screen * {
+    box-sizing: border-box;
+  }
+  
+  .cp-progress-fill {
+    transition: width .12s linear;
+  }
+  
+  /* Reserve scrollbar space so the page width does not jump. */
+  #ui:has(.cp-screen) {
+    scrollbar-gutter: stable;
+    overflow-x: hidden;
+  }
+  
+  /* More compact vertical spacing on laptop-sized displays. */
+  @media (min-width: 701px) {
+    .cp-screen .cp-question-card {
+      min-height: 150px;
+      margin: 12px 0;
+    }
+  
+    .cp-screen .cp-progress {
+      margin: 8px 0 12px;
+    }
+  
+    .cp-screen .cp-answers {
+      margin: 10px 0;
+    }
+  
+    .cp-screen .cp-answer {
+      min-height: 64px;
+    }
+  
+    .cp-screen .cp-feedback {
+      margin: 4px 0;
+    }
+  
+    .cp-screen .cp-hint {
+      margin: 6px 0;
+    }
+  }

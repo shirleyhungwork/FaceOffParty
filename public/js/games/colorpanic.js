@@ -6,81 +6,100 @@ let cpClock = null;
 let cpFeedback = '';
 let cpLocked = false;
 
+function colorPanicStartClock() {
+    clearInterval(cpClock);
+  
+    function updateClock() {
+      if (!cpState) {
+        clearInterval(cpClock);
+        cpClock = null;
+        return;
+      }
+  
+      const remaining = Math.max(
+        0,
+        Number(cpState.endsAt || 0) - Date.now()
+      );
+  
+      const duration = Number(cpState.durationMs) || 60000;
+      const timer = document.querySelector('#cpTimer');
+      const progress = document.querySelector('.cp-progress-fill');
+  
+      if (timer) {
+        timer.textContent = `${Math.ceil(remaining / 1000)}s`;
+        timer.classList.toggle('urgent', remaining <= 10000);
+      }
+  
+      if (progress) {
+        progress.style.width =
+          `${Math.max(0, Math.min(100, remaining / duration * 100))}%`;
+      }
+  
+      if (remaining <= 0 && cpState.endsAt > 0) {
+        clearInterval(cpClock);
+        cpClock = null;
+        cpLocked = true;
+  
+        document.querySelectorAll('.cp-answer').forEach(button => {
+          button.disabled = true;
+        });
+      }
+    }
+  
+    // Update immediately, not one interval later. This prevents the
+    // timer from briefly showing the hard-coded 60s on each question.
+    updateClock();
+    cpClock = setInterval(updateClock, 100);
+  }
+
+function colorPanicQuestion(data) {
+    cpState = {
+      ...cpState,
+      ...data,
+      score: Number(data.score ?? cpState?.score ?? 0)
+    };
+  
+    cpLocked = false;
+  
+    // Keep the previous answer feedback visible on the next question.
+    // It will be replaced when the player submits another answer.
+    colorPanicRender();
+}
+
 function colorPanicStart(data = {}) {
     cpState = {
       ...cpState,
       ...data,
       endsAt: Number(data.endsAt) || cpState?.endsAt || 0,
+      durationMs: Number(data.durationMs) || cpState?.durationMs || 60000,
       score: Number(data.score ?? cpState?.score ?? 0)
     };
   
     cpLocked = false;
-    cpFeedback = '';
   
     clearInterval(cpClock);
     colorPanicRender();
-    colorPanicStartClock();
-}
-
-function colorPanicQuestion(data) {
-  cpState = {
-    ...cpState,
-    ...data,
-    score: Number(data.score ?? cpState?.score ?? 0)
-  };
-
-  cpLocked = false;
-  cpFeedback = '';
-  colorPanicRender();
-  colorPanicStartClock();
-}
-
-function colorPanicStartClock() {
-  clearInterval(cpClock);
-
-  cpClock = setInterval(() => {
-    if (!cpState) {
-      clearInterval(cpClock);
-      return;
-    }
-
-    const remaining = Math.max(
-      0,
-      Number(cpState.endsAt || 0) - Date.now()
-    );
-
-    const timer = document.querySelector('#cpTimer');
-
-    if (timer) {
-      timer.textContent = `${Math.ceil(remaining / 1000)}s`;
-      timer.classList.toggle('urgent', remaining <= 10000);
-    }
-
-    if (remaining <= 0) {
-      clearInterval(cpClock);
-      cpLocked = true;
-
-      document.querySelectorAll('.cp-answer')
-        .forEach(button => button.disabled = true);
-    }
-  }, 100);
 }
 
 function colorPanicCountdown(data) {
-  cpState = {
-    score: 0,
-    endsAt: 0,
-    ...cpState
-  };
-
-  show(`
-    <div class="cp-screen">
-      <div class="cp-logo">🌈</div>
-      <h1>Color Panic!</h1>
-      <div class="cp-countdown">${Number(data?.seconds) || 3}</div>
-      <p>Get ready to identify the FONT COLOUR!</p>
-    </div>
-  `);
+    const seconds = Number(data?.seconds) || 3;
+    let countdown = document.querySelector('#cpCountdown');
+  
+    // Build the countdown screen only once. Later ticks update the
+    // number in place instead of rebuilding the page and moving scroll.
+    if (!countdown) {
+      show(`
+        <div class="cp-screen">
+          <div class="cp-logo">🌈</div>
+          <h1>Color Panic!</h1>
+          <div id="cpCountdown" class="cp-countdown">${seconds}</div>
+          <p>Get ready to identify the FONT COLOUR!</p>
+        </div>
+      `);
+      return;
+    }
+  
+    countdown.textContent = seconds;
 }
 
 function colorPanicAnswer(answer) {
@@ -128,7 +147,7 @@ function colorPanicRender() {
       <div class="cp-header">
         <div class="cp-stat">
           <span>⏱️ TIME</span>
-          <strong id="cpTimer">60s</strong>
+          <strong id="cpTimer">--s</strong>
         </div>
         <div class="cp-stat">
           <span>⭐ SCORE</span>
