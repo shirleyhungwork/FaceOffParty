@@ -97,7 +97,93 @@ function show(html){
 }
 
 
-function toast(message){const el=$('#toast');if(el)el.textContent=message||'';}
+
+function toast(message){
+  const el=$('#toast');
+  if(el)el.textContent=message||'';
+}
+
+function jellyDialog(message, {
+  title='Are you sure?',
+  confirmText='Yes, continue',
+  cancelText='Cancel',
+  showCancel=true,
+  danger=false
+}={}){
+  return new Promise(resolve=>{
+    document.querySelector('.jelly-dialog-overlay')?.remove();
+
+    const overlay=document.createElement('div');
+    overlay.className='jelly-dialog-overlay';
+
+    overlay.innerHTML=`
+      <div class="jelly-dialog" role="dialog"
+           aria-modal="true" aria-labelledby="jellyDialogTitle">
+        <div class="jelly-dialog-icon">
+          ${danger?'⚠️':'💗'}
+        </div>
+        <h2 id="jellyDialogTitle">${esc(title)}</h2>
+        <p>${esc(message)}</p>
+        <div class="jelly-dialog-actions">
+          ${showCancel?`
+            <button type="button"
+              class="jelly-dialog-cancel">
+              ${esc(cancelText)}
+            </button>
+          `:''}
+          <button type="button"
+            class="jelly-dialog-confirm ${danger?'danger':''}">
+            ${esc(confirmText)}
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const finish=value=>{
+      overlay.remove();
+      resolve(value);
+    };
+
+    overlay.querySelector('.jelly-dialog-confirm')
+      .addEventListener('click',()=>finish(true));
+
+    overlay.querySelector('.jelly-dialog-cancel')
+      ?.addEventListener('click',()=>finish(false));
+
+    overlay.addEventListener('click',event=>{
+      if(event.target===overlay)finish(false);
+    });
+
+    const onKeyDown=event=>{
+      if(event.key==='Escape'){
+        finish(false);
+        document.removeEventListener('keydown',onKeyDown);
+      }
+    };
+
+    document.addEventListener('keydown',onKeyDown);
+
+    overlay.querySelector('.jelly-dialog-confirm').focus();
+  });
+}
+
+function jellyConfirm(message,options={}){
+  return jellyDialog(message,{
+    ...options,
+    showCancel:true
+  });
+}
+
+function jellyAlert(message,title='Notice'){
+  return jellyDialog(message,{
+    title,
+    confirmText:'Got it!',
+    showCancel:false
+  });
+}
+
 
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -697,19 +783,38 @@ function toggleReady(){
 }
 
 
-function kickPlayer(id){
+
+async function kickPlayer(id){
   if(!socket||!isHost)return;
 
-  if(!confirm('Remove this player from the party?'))return;
+  const confirmed=await jellyConfirm(
+    'Remove this player from the party?',
+    {
+      title:'Remove Player?',
+      confirmText:'Remove Player',
+      danger:true
+    }
+  );
+
+  if(!confirmed)return;
 
   socket.emit('room:kick',id);
 }
 
 
-function cancelRoom(){
+async function cancelRoom(){
   if(!socket||!isHost)return;
 
-  if(!confirm('Cancel this party? Everyone will be removed.'))return;
+  const confirmed=await jellyConfirm(
+    'Everyone will be removed from this party. This cannot be undone.',
+    {
+      title:'Cancel Party?',
+      confirmText:'Yes, Cancel Party',
+      danger:true
+    }
+  );
+
+  if(!confirmed)return;
 
   socket.emit('room:cancel',result=>{
     if(!result?.ok){
