@@ -41,6 +41,197 @@ if (window.matchMedia('(min-width: 701px)').matches) {
 }
   
 const $=s=>document.querySelector(s),ui=$('#ui');
+
+// ===================================
+// FaceOffParty background music
+// ===================================
+
+let partyMusicContext = null;
+let partyMusicTimer = null;
+let partyMusicStep = 0;
+let partyMusicEnabled =
+  localStorage.getItem('faceoffparty.music') !== 'off';
+let partyMusicGame = '';
+
+const PARTY_MELODY = [
+  523.25, 659.25, 783.99, 659.25,
+  587.33, 698.46, 880.00, 698.46,
+  659.25, 783.99, 987.77, 783.99,
+  698.46, 659.25, 587.33, 523.25,
+  783.99, 880.00, 987.77, 880.00,
+  783.99, 698.46, 659.25, 587.33,
+  523.25, 587.33, 659.25, 783.99,
+  659.25, 587.33, 523.25, 523.25
+];
+
+function partyMusicNote(frequency, duration, volume, type='sine') {
+  if (!partyMusicContext) return;
+
+  const ctx = partyMusicContext;
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.value = frequency;
+
+  gain.gain.setValueAtTime(0.001, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    volume,
+    ctx.currentTime + 0.015
+  );
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    ctx.currentTime + duration
+  );
+
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+
+  oscillator.start();
+  oscillator.stop(ctx.currentTime + duration + 0.02);
+}
+
+function partyMusicTick() {
+  if (!partyMusicContext || partyMusicContext.state !== 'running') {
+    return;
+  }
+
+  const step = partyMusicStep % PARTY_MELODY.length;
+  const melodyNote = PARTY_MELODY[step];
+
+  // Cute, bouncy melody.
+  partyMusicNote(melodyNote, 0.13, 0.045, 'square');
+
+  // Gentle bass on every fourth beat.
+  if (step % 4 === 0) {
+    const bassNotes = [130.81, 146.83, 164.81, 174.61];
+    partyMusicNote(
+      bassNotes[Math.floor(step / 4) % 4],
+      0.28,
+      0.055,
+      'triangle'
+    );
+  }
+
+  // Little bubbly accents.
+  if (step % 8 === 4) {
+    partyMusicNote(melodyNote * 2, 0.08, 0.018, 'sine');
+  }
+
+  partyMusicStep++;
+}
+
+function partyMusicUpdateButton() {
+  const button = document.querySelector('#partyMusicToggle');
+  if (!button) return;
+
+  button.textContent = partyMusicEnabled ? '🎵 Music ON' : '🔇 Music OFF';
+}
+
+async function partyMusicStart() {
+  if (!partyMusicEnabled || partyMusicGame === 'pianorush') return;
+
+  try {
+    const AudioContextClass =
+      window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContextClass) return;
+
+    if (!partyMusicContext) {
+      partyMusicContext = new AudioContextClass();
+    }
+
+    await partyMusicContext.resume();
+
+    if (!partyMusicTimer && partyMusicGame !== 'pianorush') {
+      partyMusicTick();
+      partyMusicTimer = setInterval(partyMusicTick, 155);
+    }
+  } catch (error) {
+    console.warn('Background music unavailable:', error);
+  }
+}
+
+function partyMusicStop() {
+  if (partyMusicTimer) {
+    clearInterval(partyMusicTimer);
+    partyMusicTimer = null;
+  }
+
+  if (partyMusicContext) {
+    partyMusicContext.suspend().catch(() => {});
+  }
+}
+
+function partyMusicSetGame(game = '') {
+  partyMusicGame = game;
+
+  if (game === 'pianorush' || !partyMusicEnabled) {
+    partyMusicStop();
+  } else {
+    partyMusicStart();
+  }
+}
+
+function partyMusicToggle() {
+  partyMusicEnabled = !partyMusicEnabled;
+
+  localStorage.setItem(
+    'faceoffparty.music',
+    partyMusicEnabled ? 'on' : 'off'
+  );
+
+  partyMusicUpdateButton();
+
+  if (partyMusicEnabled) {
+    partyMusicStart();
+  } else {
+    partyMusicStop();
+  }
+}
+
+function partyMusicInit() {
+  const button = document.createElement('button');
+
+  button.id = 'partyMusicToggle';
+  button.type = 'button';
+  button.onclick = partyMusicToggle;
+
+  Object.assign(button.style, {
+    position: 'fixed',
+    right: '14px',
+    bottom: '14px',
+    zIndex: '9999',
+    border: '2px solid rgba(255,255,255,.7)',
+    borderRadius: '22px',
+    padding: '10px 15px',
+    background: '#ff8fba',
+    color: 'white',
+    fontFamily: 'Fredoka, sans-serif',
+    fontSize: '14px',
+    fontWeight: '700',
+    boxShadow: '0 4px 0 #d85d91',
+    cursor: 'pointer'
+  });
+
+  document.body.appendChild(button);
+  partyMusicUpdateButton();
+
+  // Browsers require a user gesture before audio can play.
+  document.addEventListener('pointerdown', () => {
+    if (partyMusicEnabled && partyMusicGame !== 'pianorush') {
+      partyMusicStart();
+    }
+  });
+
+  document.addEventListener('keydown', () => {
+    if (partyMusicEnabled && partyMusicGame !== 'pianorush') {
+      partyMusicStart();
+    }
+  });
+}
+
+
 const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run',mastermind:'Master Mind',colorpanic:'Color Panic',pianorush:'Piano Rush',};
 const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦',mastermind:'🧠',colorpanic:'🌈',pianorush:'🎹'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
@@ -1996,6 +2187,7 @@ function tab7DemoAction(action){
 
 function gameIntro(data){
   currentGame=data?.game||'';
+  partyMusicSetGame(currentGame);
   gameLocked=true;
 
   gameReadyPlayers=[];
@@ -2412,6 +2604,7 @@ function gameResult(data){
   const rows=data?.results||[];
   const totals=data?.totals||[];
   const game=data?.game;
+  partyMusicSetGame('');
 
   if(game==='colorpanic'){
     colorPanicStop();
@@ -2473,6 +2666,7 @@ function gameResult(data){
 
 
 function sessionEnd(data){
+  partyMusicSetGame('');
   clearInterval(tab7ClockTimer);
   showingFinal=true;clearInterval(gameTimer);clearInterval(holdInterval);gameLocked=true;
   const champ=data?.champion||{},totals=data?.totals||[];
@@ -2607,6 +2801,7 @@ function initBackdrop(){
 
 initBackdrop();
 loadIdentity();
+partyMusicInit();
 
 
 const inviteCode = new URLSearchParams(location.search).get('room');
