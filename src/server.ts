@@ -16,6 +16,7 @@ import {createFakeArtistGame} from './games/fakeartist';
 import { createBalloonBlastGame } from './games/balloonblast';
 import { createRedLightRunGame } from './games/redlightrun';
 import { createMasterMindGame } from './games/mastermind';
+import { createColorPanicGame } from './games/colorpanic';
 import { GAME_ORDER, GAME_MIN_PLAYERS } from './games/registry';
 
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT || 3000);
@@ -397,6 +398,7 @@ const fakeArtistGame=createFakeArtistGame({io,sleep,randomInt,points:POINTS});
 const balloonBlastGame = createBalloonBlastGame({io,sleep,randomInt,points: POINTS});
 const redLightRunGame = createRedLightRunGame({ io,sleep,randomInt,points: POINTS,});
 const masterMindGame = createMasterMindGame({io,sleep, randomInt,});
+const colorPanicGame = createColorPanicGame({io,sleep,points: POINTS});
 const standardGames={quickdraw:quickDrawGame,tapfrenzy:tapFrenzyGame,perfectfive:perfectFiveGame} as const;
 
 
@@ -675,6 +677,8 @@ io.on('connection',s=>{
         snapshot = redLightRunGame.getResumeSnapshot(r);
     } else if (game === 'mastermind') {
         snapshot = masterMindGame.getResumeSnapshot(r, uid);
+    } else if (game === 'colorpanic') {
+          snapshot = colorPanicGame.getResumeSnapshot(r, uid);
     } else if (
       game === 'quickdraw' ||
       game === 'tapfrenzy' ||
@@ -878,6 +882,7 @@ io.on('connection',s=>{
     if(e?.type?.startsWith('balloonblast:')){balloonBlastGame.handleInput(r, uid, e);return;}
     if (e?.type?.startsWith('redlightrun:')) {redLightRunGame.handleInput(r, uid, e);return;}
     if (e?.type?.startsWith('mastermind:')) {masterMindGame.handleInput(r, uid, e);return;}
+    if (e?.type === 'colorpanic:answer') {colorPanicGame.handleInput(r, uid, e);return;}
     if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
     if(r.round){
       const game=standardGames[r.round.game as keyof typeof standardGames];
@@ -1112,6 +1117,31 @@ async function session(r: Room) {
         r.activeGame = undefined;
         push(r);
 
+        completedGames++;
+        continue;
+      }
+
+      // COLOR PANIC
+      if (g === 'colorpanic') {
+        const rows = await colorPanicGame.play(r);
+
+        rows.forEach(x => {
+          const p = r.players.get(x.id);
+          if (p) p.total += x.points;
+        });
+
+        log.push({ g, rows });
+
+        io.to(r.code).emit('game:result', {
+          game: g,
+          results: rows,
+          totals: snap(r).players
+        });
+
+        await sleep(6000);
+
+        r.activeGame = undefined;
+        push(r);
         completedGames++;
         continue;
       }

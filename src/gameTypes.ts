@@ -101,5 +101,15 @@ export type Room = {
   activeGame?: string;
   readyCheck?: GameReadyCheck;
   shareScreen: boolean;
+
+  colorPanic?: {
+    startedAt: number;
+    endsAt: number;
+    scores: Map<string, number>;
+    questions: Map<string, any>;
+    answered: Map<string, number>;
+    finished: boolean;
+    timer?: ReturnType<typeof setTimeout>;
+  };
 };
 

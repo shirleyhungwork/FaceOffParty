@@ -41,8 +41,8 @@ if (window.matchMedia('(min-width: 701px)').matches) {
 }
   
 const $=s=>document.querySelector(s),ui=$('#ui');
-const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run',mastermind:'Master Mind'};
-const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦',mastermind:'🧠'};
+const GAMES={quickdraw:'Quick Draw',tapfrenzy:'Tap Frenzy',perfectfive:'Perfect Five',tab7:'Tab 7',fakeartist:'Fake Artist',balloonblast:'Balloon Blast',redlightrun:'Red Light Run',mastermind:'Master Mind',colorpanic:'Color Panic'};
+const GAME_ICONS={quickdraw:'⚡',tapfrenzy:'👆',perfectfive:'🎯',tab7:'👏',fakeartist:'🎨',balloonblast:'🎈',redlightrun:'🚦',mastermind:'🧠',colorpanic:'🌈'};
 const AV=['🦊','🐼','🐸','🦄','🐙','🐯','🦉','🐳','🐵','🦖','🐝','🐧'];
 let selectedMode='online',socket=null,token='',uid='',playerName='',roomCode='',isHost=false;
 const IDENTITY_KEY='faceoffparty.identity';
@@ -480,6 +480,11 @@ function connectSocket(onConnected){
   socket.on('mastermind:reveal', mastermindReveal);
   socket.on('mastermind:error', mastermindError);
   socket.on('mastermind:secret', mastermindSecret);
+
+  socket.on('colorpanic:countdown', colorPanicCountdown);
+  socket.on('colorpanic:start', colorPanicStart);
+  socket.on('colorpanic:question', colorPanicQuestion);
+  socket.on('colorpanic:answer-result', colorPanicAnswerResult);
 
   socket.on('game:result',data=>gameResult(data));
   socket.on('session:end',data=>sessionEnd(data));
@@ -1227,6 +1232,16 @@ function restoreGameSnapshot(game,snapshot){
       } else {
         mastermindStart(snapshot);
       }
+      return true;
+
+    case 'colorpanic':
+      if (!snapshot) return false;
+    
+      colorPanicStart({
+        ...snapshot,
+        endsAt: Date.now() + Number(snapshot.remainingMs || 0)
+      });
+    
       return true;
 
     case 'fakeartist':
@@ -2021,6 +2036,26 @@ function gameIntro(data){
         </div>
       `
     },
+
+    colorpanic:{
+      instruction:
+        'Look at the colour of the text, NOT the word itself! Choose the correct font colour from the two answers. Score as many correct answers as possible in 60 seconds.',
+      visual:`
+        <div style="
+          background:white;
+          padding:25px;
+          border-radius:20px;
+          font-size:42px;
+          font-weight:900;
+          color:#ef4444;
+        ">
+          GREEN
+        </div>
+        <p style="font-weight:800;color:#ef4444">
+          Answer: RED!
+        </p>
+      `
+    }
   };
 
   const demo=demos[currentGame]||{
@@ -2255,6 +2290,10 @@ function gameResult(data){
   const rows=data?.results||[];
   const totals=data?.totals||[];
   const game=data?.game;
+
+  if(game==='colorpanic'){
+    colorPanicStop();
+  }
   
   if(game==='fakeartist'){fakeArtistResultScreen(data);return;}
 
