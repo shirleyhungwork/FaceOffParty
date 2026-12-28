@@ -446,6 +446,22 @@ function connectSocket(onConnected){
   socket.on('game:countdown',data=>gameCountdown(data));
   socket.on('qd:wait',()=>quickDrawWait());
   socket.on('qd:go',()=>quickDrawGo());
+  socket.on('qd:foul', () => {
+    gameLocked = true;
+  
+    const pad = document.querySelector('#gamePad');
+    const toast = document.querySelector('#toast');
+  
+    if(pad){
+      pad.textContent = 'FOUL!';
+      pad.style.background = 'var(--bad)';
+    }
+  
+    if(toast){
+      toast.textContent = 'False start! You are disqualified this round.';
+    }
+  });
+  
   socket.on('tf:start',data=>tapFrenzyStart(data));
   socket.on('pf:start',data=>perfectFiveStart(data));
   socket.on('tab7:update',data=>tab7Update(data));

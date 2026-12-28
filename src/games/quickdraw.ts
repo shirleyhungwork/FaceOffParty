@@ -48,15 +48,19 @@ export function createQuickDrawGame({ io, sleep, randomInt }: StandardGameDepend
   }
 
   function handleInput(round: StandardRound, uid: string, type: string) {
-    if (type !== 'tap' || round.res.has(uid)) return;
+    if (type !== 'tap' || round.res.has(uid)) return 'ignored';
+
     if (!round.open) {
       round.res.set(uid, 0);
-      round.detail.set(uid, 'False start');
-      return;
+      round.detail.set(uid, 'FOUL · False start');
+      return 'foul';
     }
+
     const elapsed = Date.now() - round.t0;
     round.res.set(uid, Math.max(0, 1000 - elapsed));
     round.detail.set(uid, `${(elapsed / 1000).toFixed(2)}s reaction time`);
+
+    return 'recorded';
   }
 
   function getResumeSnapshot(room: Room) {

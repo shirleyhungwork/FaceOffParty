@@ -891,8 +891,18 @@ io.on('connection',s=>{
     if(r.tab7){tab7Game.handleInput(r,uid,e);return;}
     if(r.round){
       const game=standardGames[r.round.game as keyof typeof standardGames];
-      game?.handleInput(r.round,uid,String(e?.type));
-  }});
+    
+      const result = game?.handleInput(
+        r.round,
+        uid,
+        String(e?.type)
+      );
+    
+      if(r.round.game === 'quickdraw' && result === 'foul'){
+        s.emit('qd:foul');
+      }
+    }
+});
 
 s.on('disconnect',()=>{
   const r=rooms.get(s.data.code);
@@ -1186,6 +1196,12 @@ async function session(r: Room) {
 
       const rd = await standardGame.play(r);
 
+      const quickDrawAllFoul =
+      g === 'quickdraw' &&
+      [...r.players.values()]
+        .filter(p => p.online && !p.reconnecting)
+        .every(p => rd.detail.get(p.id)?.startsWith('FOUL'));
+
       const rows = [...r.players.values()]
         .map(p => ({
           id: p.id,
@@ -1204,7 +1220,9 @@ async function session(r: Room) {
         .map((x, i) => ({
           ...x,
           rank: i + 1,
-          points: x.missed
+          points: quickDrawAllFoul
+          ? 0
+          : x.missed
             ? 1
             : POINTS[Math.min(i, POINTS.length - 1)]
         }));
