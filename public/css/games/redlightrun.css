@@ -462,3 +462,56 @@
       animation: none;
     }
   }  
+
+
+/* YELLOW LIGHT WARNING */
+
+.rlr-phase.yellow {
+  background: #fef3c7;
+  color: #a16207;
+  border: 2px solid #facc15;
+  animation: rlr-yellow-pulse .6s ease-in-out infinite alternate;
+}
+
+.rlr-arena.warning {
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      #fff4b8 0%,
+      #fde68a 45%,
+      #facc55 75%,
+      #eab308 100%
+    );
+
+  box-shadow:
+    0 7px 0 #ca8a04,
+    0 12px 25px rgba(160,120,20,.2),
+    inset 0 5px 12px rgba(255,255,255,.7);
+}
+
+.rlr-arena.warning .rlr-catcher {
+  background:
+    radial-gradient(
+      circle at 30% 25%,
+      #fff,
+      #fff0a8 65%,
+      #facc55
+    );
+
+  color: #854d0e;
+  animation: rlr-yellow-pulse .5s ease-in-out infinite alternate;
+}
+
+.rlr-arena.warning .rlr-arena-caption {
+  color: #854d0e;
+  background: rgba(255,255,255,.85);
+}
+
+@keyframes rlr-yellow-pulse {
+  from {
+    opacity: .8;
+  }
+  to {
+    opacity: 1;
+  }
+}

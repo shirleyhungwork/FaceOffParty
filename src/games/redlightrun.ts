@@ -14,7 +14,7 @@ type Runner = {
 };
 
 type RLRState = {
-  phase: 'green' | 'red';
+  phase: 'green' | 'yellow' | 'red';
   startedAt: number;
   endsAt: number;
   runners: Map<string, Runner>;
@@ -162,31 +162,36 @@ export function createRedLightRunGame({
       const elapsed = Date.now() - s.startedAt;
   
       if (elapsed < 30_000) {
-        // First 30 seconds: always 3–5 seconds.
         delay = 3000 + randomInt(2000);
       } else {
-        // Afterwards: 80% chance of 1–3 seconds,
-        // 20% chance of 3–5 seconds.
         const shortInterval = randomInt(10) < 8;
-  
         delay = shortInterval
           ? 1000 + randomInt(2000)
           : 3000 + randomInt(2000);
       }
+    } else if (s.phase === 'yellow') {
+      // Brief warning before the catcher turns around.
+      delay = 1000 + randomInt(1000);
     } else {
-      // Red light: 1.2–2.4 seconds.
+      // Red light duration.
       delay = 1200 + randomInt(1200);
     }
   
     s.phaseTimer = setTimeout(() => {
       if (states.get(room) !== s || s.finished) return;
   
-      s.phase = s.phase === 'green' ? 'red' : 'green';
+      if (s.phase === 'green') {
+        s.phase = 'yellow';
+      } else if (s.phase === 'yellow') {
+        s.phase = 'red';
+      } else {
+        s.phase = 'green';
+      }
   
       push(room, s);
       schedulePhase(room, s);
     }, delay);
-    }
+  }
 
   function getResumeSnapshot(room: Room) {
     const s = states.get(room);
