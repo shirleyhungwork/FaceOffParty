@@ -1288,3 +1288,87 @@ body,
     z-index: 1;
   }
 }
+
+
+
+/* ==========================================
+   MOBILE — LOCK MAIN PAGE AND LOBBY SCROLLING
+========================================== */
+@media screen and (max-width: 700px) {
+
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden !important;
+    overscroll-behavior: none;
+  }
+
+  body {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      0
+      max(8px, env(safe-area-inset-bottom));
+  }
+
+  #ui {
+    width: 96vw !important;
+    max-width: 520px;
+    max-height: calc(100dvh - 16px);
+    overflow: hidden !important;
+    overscroll-behavior: none;
+    touch-action: pan-y;
+  }
+
+  /* Main landing page: no scrolling */
+  #ui.landing-screen {
+    height: auto;
+    overflow: hidden !important;
+  }
+
+  /* Lobby: lock the outer card */
+  #ui.lobby-screen {
+    width: 96vw !important;
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: hidden !important;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #ui.lobby-layout {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  #ui .lobby-main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Only the player list may scroll if necessary */
+  #ui .lobby-player-list {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Prevent horizontal overflow */
+  #ui,
+  #ui * {
+    max-width: 100%;
+  }
+}

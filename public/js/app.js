@@ -89,8 +89,9 @@ let roomSnapshot=null,qrData='',currentGame='',tapCount=0,gameLocked=false,gameT
 let tab7State=null,tab7ClockTimer=null,tab7ClockOffset=0,tab7Notice='',tab7LastFoulId='',tab7SubmittedTurnId=null,tab7NoticeTimer=null,tab7AudioContext=null;
 let tab7DemoNumber=6,tab7DemoTurn='alex';
 
+
 function show(html){
-  ui.classList.remove('lobby-screen');
+  ui.classList.remove('lobby-screen','landing-screen');
   ui.innerHTML=html;
   ui.scrollTop=0;
 }
@@ -1278,6 +1279,8 @@ function landing(message=''){
 
     <p id="toast" class="error">${esc(message)}</p>
   `);
+
+  ui.classList.add('landing-screen');
 }
 
 
