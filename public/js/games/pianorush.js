@@ -3,6 +3,7 @@
 
 let prState = null;
 let prClock = null;
+let prAudioContext = null;
 let prKeyHandler = null;
 let prStarted = false;
 
@@ -12,6 +13,52 @@ const PR_LANES = [
   { key: 'D', color: '#36c99a', name: 'Green' },
   { key: 'F', color: '#ffb34f', name: 'Orange' }
 ];
+
+function pianoRushPrepareAudio() {
+  if (!prAudioContext) {
+    const AudioContextClass =
+      window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContextClass) return;
+
+    prAudioContext = new AudioContextClass();
+  }
+
+  if (prAudioContext.state === 'suspended') {
+    prAudioContext.resume().catch(() => {});
+  }
+}
+
+function pianoRushPlayNote(lane) {
+  if (!prAudioContext || lane < 0 || lane > 3) return;
+
+  const frequencies = [
+    261.63, // Do — C4
+    293.66, // Re — D4
+    329.63, // Mi — E4
+    349.23  // Fa — F4
+  ];
+
+  const now = prAudioContext.currentTime;
+  const oscillator = prAudioContext.createOscillator();
+  const gain = prAudioContext.createGain();
+
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(
+    frequencies[lane],
+    now
+  );
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.22, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+  oscillator.connect(gain);
+  gain.connect(prAudioContext.destination);
+
+  oscillator.start(now);
+  oscillator.stop(now + 0.43);
+}
 
 function pianoRushCountdown(data = {}) {
   const seconds = Number(data.seconds) || 3;
@@ -213,6 +260,8 @@ function pianoRushTap(lane) {
         return;
     }
 
+    pianoRushPrepareAudio();
+
     socket.emit('input', {
         type: 'pianorush:tap',
         lane: Number(lane),
@@ -222,6 +271,8 @@ function pianoRushTap(lane) {
 
 function pianoRushHit(data = {}) {
   if (!prState) return;
+
+  pianoRushPlayNote(Number(data.lane));
 
   prState.score = Number(data.score) || 0;
 
