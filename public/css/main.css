@@ -1372,3 +1372,83 @@ body,
     max-width: 100%;
   }
 }
+
+
+/* ==========================================
+   MOBILE — CONTROL SCROLLING BY SCREEN
+========================================== */
+@media screen and (max-width: 700px) {
+
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden !important;
+    overscroll-behavior-x: none;
+  }
+
+  body {
+    position: relative !important;
+    inset: auto !important;
+    height: auto !important;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    overflow-y: hidden !important;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      0
+      max(8px, env(safe-area-inset-bottom));
+  }
+
+  /* Setup and other normal screens:
+     vertical scrolling is allowed inside the card. */
+  #ui {
+    width: 96vw !important;
+    max-height: calc(100dvh - 16px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  /* Main landing page stays fixed */
+  #ui.landing-screen {
+    overflow: hidden !important;
+  }
+
+  /* Lobby: allow the entire lobby to scroll vertically */
+  #ui.lobby-screen {
+    width: 96vw !important;
+    height: auto !important;
+    max-height: calc(100dvh - 16px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    display: flex;
+    flex-direction: column;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  #ui.lobby-screen .lobby-layout {
+    flex: none !important;
+    min-height: auto !important;
+    overflow: visible !important;
+  }
+
+  #ui.lobby-screen .lobby-main {
+    min-height: auto !important;
+    overflow: visible !important;
+  }
+
+  #ui.lobby-screen .lobby-player-list {
+    flex: none !important;
+    min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
