@@ -1138,3 +1138,45 @@ body,
     -webkit-text-size-adjust: 100%;
   }
 }
+
+
+
+/* ==========================================
+   MOBILE SCROLL RENDERING STABILITY
+========================================== */
+@media screen and (max-width: 700px) {
+
+  /* Remove the continuously animated WebGL layer */
+  #c {
+    display: none !important;
+  }
+
+  /* Avoid fixed animated backgrounds during scrolling */
+  body {
+    background-attachment: scroll !important;
+    background-size: auto !important;
+    animation: none !important;
+  }
+
+  /* Remove expensive fixed blurred decorations */
+  body::before,
+  body::after {
+    display: none !important;
+    animation: none !important;
+    filter: none !important;
+  }
+
+  /* Avoid mobile GPU compositing glitches */
+  #ui {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(255,255,255,.96) !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+
+  #ui.lobby-screen {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+}

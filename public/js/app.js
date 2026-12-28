@@ -2244,15 +2244,82 @@ function returnToLobby(){
 }
 
 
+
 function initBackdrop(){
+  // Disable the WebGL background on mobile.
+  // It can cause black-screen rendering glitches during scrolling.
+  if(window.matchMedia('(max-width: 700px)').matches){
+    const canvas=$('#c');
+    if(canvas)canvas.style.display='none';
+    return;
+  }
+
   try{
-    const canvas=$('#c');const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,100);cam.position.z=9;
-    const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(innerWidth,innerHeight);
-    const geo=[new THREE.TorusKnotGeometry(.7,.25,64,12),new THREE.IcosahedronGeometry(.9),new THREE.OctahedronGeometry(.9),new THREE.TorusGeometry(.8,.3,12,32)],objs=[];
-    for(let i=0;i<14;i++){const m=new THREE.Mesh(geo[i%4],new THREE.MeshNormalMaterial());m.position.set((Math.random()-.5)*18,(Math.random()-.5)*11,-Math.random()*6);m.userData.s=.2+Math.random()*.6;scene.add(m);objs.push(m);}
-    addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();});
-    (function animate(){requestAnimationFrame(animate);objs.forEach(o=>{o.rotation.x+=.005*o.userData.s;o.rotation.y+=.008*o.userData.s;o.position.y+=Math.sin(Date.now()/1000*o.userData.s+o.id)*.004;});renderer.render(scene,cam);})();
-  }catch(e){console.warn('3D background unavailable',e);}
+    const canvas=$('#c');
+    const scene=new THREE.Scene();
+    const cam=new THREE.PerspectiveCamera(
+      60,innerWidth/innerHeight,.1,100
+    );
+    cam.position.z=9;
+
+    const renderer=new THREE.WebGLRenderer({
+      canvas,
+      alpha:true,
+      antialias:true
+    });
+
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    renderer.setSize(innerWidth,innerHeight);
+
+    const geo=[
+      new THREE.TorusKnotGeometry(.7,.25,64,12),
+      new THREE.IcosahedronGeometry(.9),
+      new THREE.OctahedronGeometry(.9),
+      new THREE.TorusGeometry(.8,.3,12,32)
+    ];
+
+    const objs=[];
+
+    for(let i=0;i<14;i++){
+      const m=new THREE.Mesh(
+        geo[i%4],
+        new THREE.MeshNormalMaterial()
+      );
+
+      m.position.set(
+        (Math.random()-.5)*18,
+        (Math.random()-.5)*11,
+        -Math.random()*6
+      );
+
+      m.userData.s=.2+Math.random()*.6;
+      scene.add(m);
+      objs.push(m);
+    }
+
+    addEventListener('resize',()=>{
+      renderer.setSize(innerWidth,innerHeight);
+      cam.aspect=innerWidth/innerHeight;
+      cam.updateProjectionMatrix();
+    });
+
+    (function animate(){
+      requestAnimationFrame(animate);
+
+      objs.forEach(o=>{
+        o.rotation.x+=.005*o.userData.s;
+        o.rotation.y+=.008*o.userData.s;
+        o.position.y+=Math.sin(
+          Date.now()/1000*o.userData.s+o.id
+        )*.004;
+      });
+
+      renderer.render(scene,cam);
+    })();
+
+  }catch(e){
+    console.warn('3D background unavailable',e);
+  }
 }
 
 
