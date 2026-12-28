@@ -1564,3 +1564,113 @@ body,
     min-height: 48px;
   }
 }
+
+
+/* ==========================================
+   SHARED GAME COUNTDOWN
+   Matches Color Panic and Piano Rush
+========================================== */
+
+.shared-countdown-screen {
+  width: 100%;
+  max-width: 680px;
+  min-height: 350px;
+  margin: 0 auto;
+  padding: 28px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-family: 'Fredoka', sans-serif;
+}
+
+.shared-countdown-icon {
+  font-size: 64px;
+  line-height: 1.2;
+  margin-bottom: 10px;
+  animation: shared-countdown-icon 1.2s ease-in-out infinite alternate;
+}
+
+.shared-countdown-screen h1 {
+  margin: 5px 0 10px;
+  color: var(--ac, #7441bb);
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(26px, 6vw, 38px);
+  font-weight: 800;
+}
+
+.shared-countdown-number {
+  min-height: 125px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--ac, #936be8);
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(90px, 20vw, 120px);
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 5px 0 #936be825;
+}
+
+.shared-countdown-number.tick {
+  animation: shared-countdown-pop .65s ease-out;
+}
+
+.shared-countdown-instruction {
+  max-width: 440px;
+  min-height: 48px;
+  margin: 12px auto 0;
+  color: var(--muted, #8b75a3);
+  font-size: clamp(15px, 3.5vw, 19px);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+@keyframes shared-countdown-pop {
+  0% {
+    opacity: .5;
+    transform: scale(.72);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes shared-countdown-icon {
+  from {
+    transform: translateY(0) rotate(-4deg);
+  }
+  to {
+    transform: translateY(-7px) rotate(4deg);
+  }
+}
+
+@media (max-width: 420px) {
+  .shared-countdown-screen {
+    min-height: 320px;
+    padding: 20px 8px;
+  }
+
+  .shared-countdown-icon {
+    font-size: 54px;
+  }
+
+  .shared-countdown-number {
+    min-height: 110px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shared-countdown-icon,
+  .shared-countdown-number.tick {
+    animation: none !important;
+  }
+}

@@ -2328,9 +2328,58 @@ function confirmGameReady(){
 
 
 
-function gameCountdown(data){
-  show(`<div class="big">${Number(data?.n)||'3'}</div><h2>${esc(GAMES[data?.game]||'Get ready')}</h2><p>Get ready to play!</p>`);
+
+function gameCountdown(data = {}) {
+  const game = data.game || currentGame;
+  const seconds = Number(data.n) || 3;
+
+  const instructions = {
+    quickdraw: 'Stay focused... wait for GO!',
+    tapfrenzy: 'Get ready to tap as fast as you can!',
+    perfectfive: 'Get ready to stop at exactly 5 seconds!',
+    tab7: 'Watch the numbers and follow the sequence!',
+    fakeartist: 'Get ready to draw, guess and find the fake artist!',
+    balloonblast: 'Get ready to solve the mystery!',
+    redlightrun: 'Move on green. Stop on red!',
+    mastermind: 'Get ready to crack the secret code!',
+    colorpanic: 'Identify the FONT COLOUR!',
+    pianorush: 'Get ready to hit the matching keys!'
+  };
+
+  let number = document.querySelector('#sharedCountdownNumber');
+
+  // Create the countdown screen only once.
+  if (!number) {
+    show(`
+      <div class="shared-countdown-screen">
+        <div class="shared-countdown-icon">
+          ${GAME_ICONS[game] || '🎮'}
+        </div>
+
+        <h1>${esc(GAMES[game] || 'Get Ready!')}</h1>
+
+        <div
+          id="sharedCountdownNumber"
+          class="shared-countdown-number">
+          ${seconds}
+        </div>
+
+        <p class="shared-countdown-instruction">
+          ${esc(instructions[game] || 'Get ready to play!')}
+        </p>
+      </div>
+    `);
+    return;
+  }
+
+  // Update the number without rebuilding the screen.
+  number.textContent = seconds;
+
+  number.classList.remove('tick');
+  void number.offsetWidth;
+  number.classList.add('tick');
 }
+
 
 
 function gameResult(data){
