@@ -447,21 +447,28 @@ function connectSocket(onConnected){
   socket.on('qd:wait',()=>quickDrawWait());
   socket.on('qd:go',()=>quickDrawGo());
   socket.on('qd:foul', () => {
+    qdFouled = true;
     gameLocked = true;
   
     const pad = document.querySelector('#gamePad');
     const toast = document.querySelector('#toast');
   
-    if(pad){
-      pad.textContent = 'FOUL!';
-      pad.style.background = 'var(--bad)';
+    if (pad) {
+      pad.classList.remove('qd-go', 'qd-recorded');
+      pad.classList.add('qd-foul');
+  
+      pad.innerHTML = `
+        <span class="qd-pad-icon">💥</span>
+        <strong>FOUL!</strong>
+        <small>False start!</small>
+      `;
     }
   
-    if(toast){
-      toast.textContent = 'False start! You are disqualified this round.';
+    if (toast) {
+      toast.textContent = 'You jumped the gun! No second attempt.';
     }
   });
-  
+
   socket.on('tf:start',data=>tapFrenzyStart(data));
   socket.on('pf:start',data=>perfectFiveStart(data));
   socket.on('tab7:update',data=>tab7Update(data));

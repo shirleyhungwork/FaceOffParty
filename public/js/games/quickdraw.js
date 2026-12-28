@@ -1,7 +1,9 @@
 
 'use strict';
+let qdFouled = false;
 
 function quickDrawWait() {
+  qdFouled = false;
   gameLocked = false;
 
   show(`
@@ -53,6 +55,31 @@ function quickDrawWait() {
 }
 
 function quickDrawGo() {
+  // A player who false-started must remain disqualified.
+  // Do not unlock their pad or install another tap handler.
+  if (qdFouled) {
+    gameLocked = true;
+
+    const pad = $('#gamePad');
+    const toast = $('#toast');
+
+    if (pad) {
+      pad.classList.remove('qd-waiting', 'qd-go', 'qd-recorded');
+      pad.classList.add('qd-foul');
+      pad.innerHTML = `
+        <span class="qd-pad-icon">💥</span>
+        <strong>FOUL!</strong>
+        <small>False start — round over for you</small>
+      `;
+    }
+
+    if (toast) {
+      toast.textContent = 'You jumped the gun! No second attempt.';
+    }
+
+    return;
+  }
+
   gameLocked = false;
 
   const pad = $('#gamePad');
@@ -78,7 +105,7 @@ function quickDrawGo() {
   }
 
   pad.onpointerdown = () => {
-    if (gameLocked) return;
+    if (gameLocked || qdFouled) return;
 
     gameLocked = true;
     socket.emit('input', { type: 'tap' });
