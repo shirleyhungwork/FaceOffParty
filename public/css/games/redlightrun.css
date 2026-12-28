@@ -515,3 +515,52 @@
     opacity: 1;
   }
 }
+
+
+
+/* Keep the traffic-light panel the same size in every phase */
+
+.rlr-topbar {
+  align-items: stretch;
+}
+
+.rlr-phase {
+  box-sizing: border-box;
+  min-height: 76px;
+  height: 76px;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.rlr-phase strong {
+  line-height: 1.25;
+  min-height: 1.25em;
+}
+
+.rlr-phase span {
+  line-height: 1.3;
+  min-height: 2.6em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Keep the arena and catcher geometry identical */
+.rlr-arena,
+.rlr-arena.running,
+.rlr-arena.warning,
+.rlr-arena.watching {
+  box-sizing: border-box;
+  aspect-ratio: 1 / 1;
+}
+
+.rlr-catcher {
+  width: 112px;
+  height: 112px;
+  box-sizing: border-box;
+}
+
+/* Yellow animation must never change element dimensions */
+.rlr-arena.warning .rlr-catcher {
+  animation: none;
+}
