@@ -322,11 +322,15 @@ function waitForGameReady(r:Room,game:string):Promise<void>{
 
     r.readyCheck=check;
 
-    // Players already disconnected when the demo begins
-    // receive their own 30-second buffer.
-    for(const p of r.players.values()){
-      if(!p.online||p.reconnecting||!p.sock){
-        addReadyCheckDisconnect(r,check,p.id);
+    // Players already inactive after their 60-second grace period
+    // are immediately excluded from this Ready Check.
+    for (const p of r.players.values()) {
+      if (!p.online && !p.reconnecting) {
+        check.expired.add(p.id);
+      } else if (p.reconnecting || !p.sock) {
+        // Players still within their reconnection grace period
+        // get the existing individual Ready Check buffer.
+        addReadyCheckDisconnect(r, check, p.id);
       }
     }
 
