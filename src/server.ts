@@ -435,42 +435,53 @@ function scheduleRoomExpiry(r:Room){
   },30000);
 }
 
-function finalizeDisconnect(r:Room,p:P){
-  // Ignore stale timers or players who have already reconnected.
-  if(
-    rooms.get(r.code)!==r ||
-    r.players.get(p.id)!==p ||
-    p.sock ||
-    !p.reconnecting
-  ) return;
+function applyPlayerDeparture(r: Room, p: P) {
+  p.online = false;
+  p.reconnecting = false;
 
-  p.online=false;
-  p.reconnecting=false;
-  p.reconnectTimer=undefined;
+  if (p.reconnectTimer) {
+    clearTimeout(p.reconnectTimer);
+    p.reconnectTimer = undefined;
+  }
 
-  // Apply the existing disconnect rules only after 90 seconds.
-  if(r.round){
+  // Preserve the player's session score, but exclude them
+  // from further active gameplay.
+  if (r.round) {
     r.round.missed.add(p.id);
     r.round.down.delete(p.id);
   }
 
-  if(r.tab7){
-    tab7Game.handleDisconnect(r,p.id);
+  if (r.tab7) {
+    tab7Game.handleDisconnect(r, p.id);
   }
 
-  fakeArtistGame.handleDisconnect(r,p.id);
-  balloonBlastGame.handleDisconnect(r,p.id);
+  fakeArtistGame.handleDisconnect(r, p.id);
+  balloonBlastGame.handleDisconnect(r, p.id);
   redLightRunGame.handleDisconnect(r, p.id);
-
-  if(r.hostId===p.id){
-    transferHost(r);
-  }
 
   push(r);
 
-  // Start the existing room-expiry countdown if nobody is online.
-  if(![...r.players.values()].some(x=>x.online)){
+  if (![...r.players.values()].some(x => x.online)) {
     scheduleRoomExpiry(r);
+  }
+}
+
+function finalizeDisconnect(r: Room, p: P) {
+  // Ignore stale timers or players who have already reconnected.
+  if (
+    rooms.get(r.code) !== r ||
+    r.players.get(p.id) !== p ||
+    p.sock ||
+    !p.reconnecting
+  ) return;
+
+  p.reconnectTimer = undefined;
+
+  applyPlayerDeparture(r, p);
+
+  if (r.hostId === p.id) {
+    transferHost(r);
+    push(r);
   }
 }
 
@@ -773,72 +784,114 @@ io.on('connection',s=>{
   });
 
 
-  s.on('room:cancel',(cb?:Function)=>{
-    const r=rooms.get(s.data.code);
-
-    if(!r)return cb?.({error:'not_found'});
-    if(r.hostId!==uid)return cb?.({error:'not_host'});
-    if(r.state!=='lobby')return cb?.({error:'in_progress'});
-
-    // Notify everyone before removing the room.
-    io.to(r.code).emit('room:cancelled');
-
-    if(r.expiryTimer){
-      clearTimeout(r.expiryTimer);
-      r.expiryTimer=undefined;
+  s.on('room:cancel', async (cb?: Function) => {
+    const r = rooms.get(s.data.code);
+  
+    if (!r) return cb?.({ error: 'not_found' });
+    if (r.hostId !== uid) return cb?.({ error: 'not_host' });
+    if (r.cancelled) return cb?.({ error: 'already_cancelled' });
+  
+    // Immediately prevent the session from processing more results.
+    r.cancelled = true;
+  
+    // Wake a host-selection wait.
+    if (r.gameSelectionPending) {
+      const pending = r.gameSelectionPending;
+      r.gameSelectionPending = undefined;
+      pending.resolve('');
     }
-
-    for(const p of r.players.values()){
-      if(p.reconnectTimer){
+  
+    // Stop the Ready Check from waiting for players.
+    if (r.readyCheck && !r.readyCheck.finished) {
+      const check = r.readyCheck;
+  
+      check.finished = true;
+  
+      for (const timer of check.timers.values()) {
+        clearTimeout(timer);
+      }
+  
+      check.timers.clear();
+      r.readyCheck = undefined;
+      check.resolve();
+    }
+  
+    if (r.expiryTimer) {
+      clearTimeout(r.expiryTimer);
+      r.expiryTimer = undefined;
+    }
+  
+    for (const p of r.players.values()) {
+      if (p.reconnectTimer) {
         clearTimeout(p.reconnectTimer);
-        p.reconnectTimer=undefined;
+        p.reconnectTimer = undefined;
       }
     }
-
+  
+    // Notify everyone before removing their room memberships.
+    io.to(r.code).emit('room:cancelled');
+    io.in(r.code).socketsLeave(r.code);
+  
+    // Remove the room from Render's memory.
     rooms.delete(r.code);
-
-    pool.query('DELETE FROM rooms WHERE code=$1',[r.code])
-      .catch(e=>console.error('Failed to delete cancelled room:',e));
-
-    cb?.({ok:true});
+  
+    try {
+      await pool.query(
+        'DELETE FROM rooms WHERE code=$1',
+        [r.code]
+      );
+  
+      cb?.({ ok: true });
+    } catch (error) {
+      console.error('Failed to delete cancelled room:', error);
+      cb?.({ error: 'server_error' });
+    }
   });
 
 
-	s.on('room:leave',(cb?:Function)=>{
-    const r=rooms.get(s.data.code);
-    if(!r)return cb?.({ok:true});
-
-    // Explicitly leaving is only allowed from the lobby.
-    if(r.state!=='lobby'){
-      return cb?.({error:'in_progress'});
+	s.on('room:leave', (cb?: Function) => {
+    const r = rooms.get(s.data.code);
+  
+    if (!r) return cb?.({ ok: true });
+  
+    // The host must cancel the party rather than leave it running
+    // without a host through this action.
+    if (r.hostId === uid) {
+      return cb?.({ error: 'host_must_cancel' });
     }
-
-    const p=r.players.get(uid);
-
-    if(p){
-      if(p.reconnectTimer){
-      clearTimeout(p.reconnectTimer);
-      p.reconnectTimer=undefined;
+  
+    const p = r.players.get(uid);
+  
+    if (p) {
+      // Remove this player from any Ready Check waiting list.
+      const check = r.readyCheck;
+  
+      if (check && !check.finished) {
+        check.waiting.delete(uid);
+        check.expired.add(uid);
+  
+        const timer = check.timers.get(uid);
+  
+        if (timer) clearTimeout(timer);
+  
+        check.timers.delete(uid);
+  
+        publishGameReadyCheck(r, check);
+        finishGameReadyCheck(r, check);
+      }
+  
+      // Mark this as an intentional departure immediately.
+      p.sock = undefined;
+      applyPlayerDeparture(r, p);
     }
-      r.players.delete(uid);
-    }
-
+  
+    // Remove the departing socket from the room.
     s.leave(r.code);
-    s.data.code=undefined;
-
-    // If the departing player was host, transfer control.
-    if(r.hostId===uid){
-      transferHost(r);
-    }
-
+    s.data.code = undefined;
+  
     push(r);
-
-    // Preserve the existing 30-second expiry policy.
-    if(![...r.players.values()].some(x=>x.online)){
-      scheduleRoomExpiry(r);
-    }
-
-    cb?.({ok:true});
+  
+    cb?.({ ok: true });
   });
 
   s.on('session:choose-game',(game:string,cb?:Function)=>{
@@ -968,6 +1021,8 @@ async function session(r: Room) {
     // number of successfully completed games.
     while (completedGames < gameCount) {
 
+      if (r.cancelled) return;
+
       // Recalculate eligible games before every selection.
       const eligibleGames = GAMES.filter(
         g => onlineCount() >= GAME_MIN_PLAYERS[g]
@@ -988,6 +1043,7 @@ async function session(r: Room) {
           gameCount,
           eligibleGames
         );
+        if (r.cancelled) return;
 
         g = selectedGame as typeof GAMES[number];
       } else {
@@ -1008,10 +1064,12 @@ async function session(r: Room) {
       // Show the demo and wait for the Ready Check.
       io.to(r.code).emit('game:intro', { game: g });
       await waitForGameReady(r, g);
+      if (r.cancelled) return;
 
       // BALLOON BLAST
       if (g === 'balloonblast') {
         const rows = await balloonBlastGame.play(r);
+        if (r.cancelled) return;
 
         rows.forEach(x => {
           const p = r.players.get(x.id);
@@ -1038,6 +1096,7 @@ async function session(r: Room) {
       // FAKE ARTIST
       if (g === 'fakeartist') {
         const rows = await fakeArtistGame.play(r);
+        if (r.cancelled) return;
 
         rows.forEach(x => {
           const p = r.players.get(x.id);
@@ -1064,6 +1123,7 @@ async function session(r: Room) {
       // RED LIGHT RUN
       if (g === 'redlightrun') {
         const rows = await redLightRunGame.play(r);
+        if (r.cancelled) return;
 
         rows.forEach(x => {
           const p = r.players.get(x.id);
@@ -1089,6 +1149,7 @@ async function session(r: Room) {
       // MASTER MIND
       if (g === 'mastermind') {
         const rows = await masterMindGame.play(r);
+        if (r.cancelled) return;
 
         rows.forEach(x => {
           const p = r.players.get(x.id);
@@ -1113,6 +1174,7 @@ async function session(r: Room) {
       // PIANO RUSH
       if (g === 'pianorush') {
         const rows = await pianoRushGame.play(r);
+        if (r.cancelled) return;
 
         rows.forEach(x => {
           const p = r.players.get(x.id);
@@ -1138,6 +1200,7 @@ async function session(r: Room) {
       // TAB 7
       if (g === 'tab7') {
         const rows = await tab7Game.play(r);
+        if (r.cancelled) return;
 
         rows.forEach(x => {
           const p = r.players.get(x.id);
@@ -1164,6 +1227,7 @@ async function session(r: Room) {
       // COLOR PANIC
       if (g === 'colorpanic') {
         const rows = await colorPanicGame.play(r);
+        if (r.cancelled) return;
 
         rows.forEach(x => {
           const p = r.players.get(x.id);
@@ -1179,6 +1243,7 @@ async function session(r: Room) {
         });
 
         await sleep(6000);
+        if (r.cancelled) return;
 
         r.activeGame = undefined;
         push(r);
@@ -1248,6 +1313,8 @@ async function session(r: Room) {
       completedGames++;
     }
 
+    if (r.cancelled) return;
+
     // SESSION CHAMPION
     const champ = [...r.players.values()]
       .sort((a, b) => b.total - a.total)[0];
@@ -1286,13 +1353,17 @@ async function session(r: Room) {
     console.error(`Session failed in room ${r.code}:`, e);
 
   } finally {
-    // Always restore the room, even if a game throws an error.
-    r.state = 'lobby';
-    r.sessionRunning = false;
-    r.activeGame = undefined;
-    r.gameSelectionPending = undefined;
-
-    push(r);
+    // A cancelled room must never be restored to the lobby.
+    if (!r.cancelled) {
+      r.state = 'lobby';
+      r.sessionRunning = false;
+      r.activeGame = undefined;
+      r.gameSelectionPending = undefined;
+  
+      push(r);
+    } else {
+      r.sessionRunning = false;
+    }
   }
 }
 

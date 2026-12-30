@@ -426,6 +426,24 @@ function show(html){
   ui.classList.remove('lobby-screen','landing-screen');
   ui.innerHTML=html;
   ui.scrollTop=0;
+
+  // Keep the home button available on every room/game screen.
+  if (socket && roomCode && roomSnapshot) {
+    const homeButton = document.createElement('button');
+
+    homeButton.type = 'button';
+    homeButton.className = 'room-home-button';
+    homeButton.setAttribute('aria-label', 'Return to home');
+    homeButton.setAttribute('title', 'Return to home');
+    homeButton.textContent = '⌂';
+    homeButton.onclick = returnHomeFromRoom;
+
+    document.body.appendChild(homeButton);
+  }
+
+  document.querySelectorAll('.room-home-button').forEach((button, index) => {
+    if (index > 0) button.remove();
+  });
 }
 
 
@@ -694,21 +712,6 @@ function connectSocket(onConnected){
 
   socket.on('room:cancelled',()=>{
     goHome('The host cancelled this party.');
-  });
-
-  socket.on('room:cancelled',()=>{
-    clearSavedRoom();
-    roomSnapshot=null;
-    roomCode='';
-    isHost=false;
-    isVisitor=false;
-  
-    if(socket){
-      socket.disconnect();
-      socket=null;
-    }
-  
-    landing('The host cancelled this party.');
   });
 
   socket.on('session:choose-game',data=>{
@@ -1195,6 +1198,57 @@ async function cancelRoom(){
     if(result?.ok){
       goHome('Party cancelled.');
     }
+  });
+}
+
+async function returnHomeFromRoom() {
+  if (!socket) {
+    goHome();
+    return;
+  }
+
+  if (isHost) {
+    const confirmed = await jellyConfirm(
+      'The current game will stop and everyone will return home.',
+      {
+        title: 'Cancel this party?',
+        confirmText: 'Cancel Party',
+        danger: true
+      }
+    );
+
+    if (!confirmed) return;
+
+    socket.emit('room:cancel', result => {
+      if (!result?.ok) {
+        toast(roomError(result?.error));
+        return;
+      }
+
+      goHome('Party cancelled.');
+    });
+
+    return;
+  }
+
+  const confirmed = await jellyConfirm(
+    'You will leave this party. Your current game progress may be lost.',
+    {
+      title: 'Leave this party?',
+      confirmText: 'Return Home',
+      danger: true
+    }
+  );
+
+  if (!confirmed) return;
+
+  socket.emit('room:leave', result => {
+    if (!result?.ok) {
+      toast(roomError(result?.error));
+      return;
+    }
+
+    goHome('You left the party.');
   });
 }
 
