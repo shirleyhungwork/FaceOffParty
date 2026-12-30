@@ -70,6 +70,7 @@ export function createRedLightRunGame({
           avatar: p?.avatar || '👤',
           online: !!p?.online,
           progress: runner.progress,
+          lastFoot: runner.lastFoot,
           caught: runner.caught,
           finished: runner.finishedAt !== null,
           finishOrder: runner.finishOrder,

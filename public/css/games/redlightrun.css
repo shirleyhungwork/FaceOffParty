@@ -564,3 +564,84 @@
 .rlr-arena.warning .rlr-catcher {
   animation: none;
 }
+
+
+/* ==========================================
+   RED LIGHT RUN — LEFT / RIGHT STEP GUIDE
+========================================== */
+
+.rlr-step-guide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.rlr-last-step,
+.rlr-next-step {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 10px;
+  border-radius: 16px;
+  background: rgba(124, 58, 237, .08);
+  border: 2px solid rgba(124, 58, 237, .15);
+}
+
+.rlr-last-step span,
+.rlr-next-step span {
+  font-size: .65rem;
+  font-weight: 850;
+  opacity: .7;
+  letter-spacing: .04em;
+}
+
+.rlr-last-step strong {
+  color: var(--muted);
+  font-size: .95rem;
+}
+
+.rlr-next-step {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+  animation: rlr-next-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.rlr-next-step strong {
+  font-size: 1.05rem;
+  font-weight: 950;
+}
+
+.rlr-foot {
+  font-size: 1.05rem;
+  letter-spacing: .02em;
+}
+
+@keyframes rlr-next-pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.025); }
+}
+
+@media (max-width: 380px) {
+  .rlr-step-guide {
+    gap: 6px;
+  }
+
+  .rlr-last-step,
+  .rlr-next-step {
+    padding: 8px 5px;
+  }
+
+  .rlr-next-step strong,
+  .rlr-last-step strong {
+    font-size: .82rem;
+  }
+
+  .rlr-foot {
+    font-size: .9rem;
+  }
+}
+

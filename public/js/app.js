@@ -53,6 +53,8 @@ const $=s=>document.querySelector(s),ui=$('#ui');
 let partySfxContext = null;
 
 function partySfx(name) {
+  if (!partyMusicEnabled) return;
+
   try {
     const AudioContextClass =
       window.AudioContext || window.webkitAudioContext;
@@ -87,7 +89,7 @@ function partySfx(name) {
 
       gain.gain.setValueAtTime(0.001, now + delay);
       gain.gain.exponentialRampToValueAtTime(
-        volume,
+        volume ,
         now + delay + 0.015
       );
       gain.gain.exponentialRampToValueAtTime(
@@ -157,11 +159,27 @@ function partySfx(name) {
 // FaceOffParty Chill & Cheerful Background Music
 // ===================================
 let partyMusicAudio = null;
-
 let partyMusicEnabled =
   localStorage.getItem('faceoffparty.music') !== 'off';
 
 let partyMusicGame = '';
+const PARTY_MUSIC_NORMAL_VOLUME = 0.22;
+const PARTY_MUSIC_GAME_VOLUME = 0.11;
+
+function partyMusicApplyVolume() {
+  if (!partyMusicAudio) return;
+
+  const inMiniGame =
+    Boolean(partyMusicGame) &&
+    partyMusicGame !== 'pianorush';
+
+  partyMusicAudio.volume = inMiniGame
+    ? PARTY_MUSIC_GAME_VOLUME
+    : PARTY_MUSIC_NORMAL_VOLUME;
+}
+
+let partyMusicCountdownTimer = null;
+let partyMusicCountingDown = false;
 
 function partyMusicSetup() {
   if (partyMusicAudio) return;
@@ -169,7 +187,7 @@ function partyMusicSetup() {
   partyMusicAudio = new Audio('/audio/background-music.wav');
   partyMusicAudio.loop = true;
   partyMusicAudio.preload = 'auto';
-  partyMusicAudio.volume = 0.22;
+  partyMusicApplyVolume();
 
   partyMusicAudio.addEventListener('error', () => {
     console.warn('Could not load FaceOffParty background music.');
@@ -188,7 +206,8 @@ function partyMusicUpdateButton() {
 async function partyMusicStart() {
   if (
     !partyMusicEnabled ||
-    partyMusicGame === 'pianorush'
+    partyMusicGame === 'pianorush' ||
+    partyMusicCountingDown
   ) {
     return;
   }
@@ -198,7 +217,7 @@ async function partyMusicStart() {
 
     if (!partyMusicAudio) return;
 
-    partyMusicAudio.volume = 0.22;
+    partyMusicApplyVolume();
 
     if (partyMusicAudio.paused) {
       await partyMusicAudio.play();
@@ -211,14 +230,58 @@ async function partyMusicStart() {
   }
 }
 
-function partyMusicStop() {
-  if (!partyMusicAudio) return;
 
-  partyMusicAudio.pause();
+function partyMusicPauseForCountdown() {
+  partyMusicCountingDown = true;
+
+  if (partyMusicCountdownTimer) {
+    clearTimeout(partyMusicCountdownTimer);
+  }
+
+  if (partyMusicTimer) {
+    clearInterval(partyMusicTimer);
+    partyMusicTimer = null;
+  }
+
+  if (partyMusicContext) {
+    partyMusicContext.suspend().catch(() => {});
+  }
+
+  // Resume shortly after the final countdown number.
+  partyMusicCountdownTimer = setTimeout(() => {
+    partyMusicCountdownTimer = null;
+    partyMusicCountingDown = false;
+
+    if (
+      partyMusicEnabled &&
+      partyMusicGame !== 'pianorush'
+    ) {
+      partyMusicStart();
+    }
+  }, 1300);
+}
+
+function partyMusicStop() {
+  if (partyMusicCountdownTimer) {
+    clearTimeout(partyMusicCountdownTimer);
+    partyMusicCountdownTimer = null;
+  }
+
+  partyMusicCountingDown = false;
+
+  if (partyMusicTimer) {
+    clearInterval(partyMusicTimer);
+    partyMusicTimer = null;
+  }
+
+  if (partyMusicContext) {
+    partyMusicContext.suspend().catch(() => {});
+  }
 }
 
 function partyMusicSetGame(game = '') {
   partyMusicGame = game;
+  partyMusicApplyVolume();
 
   if (
     game === 'pianorush' ||
@@ -293,6 +356,15 @@ function partyMusicInit() {
     ) {
       partyMusicStart();
     }
+  });
+
+  // Soft jelly click sound for all enabled buttons.
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button');
+
+    if (!button || button.disabled) return;
+
+    partySfx('tap');
   });
 }
 
@@ -2616,6 +2688,8 @@ function confirmGameReady(){
 function gameCountdown(data = {}) {
   const game = data.game || currentGame;
   const seconds = Number(data.n) || 3;
+
+  partyMusicPauseForCountdown();
   partySfx('countdown');
 
   const instructions = {
