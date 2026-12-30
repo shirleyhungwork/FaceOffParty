@@ -232,11 +232,13 @@ async function partyMusicStart() {
 }
 
 
+
 function partyMusicPauseForCountdown() {
   partyMusicCountingDown = true;
 
   if (partyMusicCountdownTimer) {
     clearTimeout(partyMusicCountdownTimer);
+    partyMusicCountdownTimer = null;
   }
 
   if (partyMusicTimer) {
@@ -244,11 +246,12 @@ function partyMusicPauseForCountdown() {
     partyMusicTimer = null;
   }
 
-  if (partyMusicContext) {
-    partyMusicContext.suspend().catch(() => {});
+  // Pause the actual HTML audio element.
+  if (partyMusicAudio) {
+    partyMusicAudio.pause();
   }
 
-  // Resume shortly after the final countdown number.
+  // Resume after the countdown only when music is enabled.
   partyMusicCountdownTimer = setTimeout(() => {
     partyMusicCountdownTimer = null;
     partyMusicCountingDown = false;
@@ -275,10 +278,12 @@ function partyMusicStop() {
     partyMusicTimer = null;
   }
 
-  if (partyMusicContext) {
-    partyMusicContext.suspend().catch(() => {});
+  // No AudioContext is used by the background music.
+  if (partyMusicAudio) {
+    partyMusicAudio.pause();
   }
 }
+
 
 function partyMusicSetGame(game = '') {
   partyMusicGame = game;
