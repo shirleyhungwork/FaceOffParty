@@ -948,7 +948,8 @@ io.on('connection',s=>{
       const result = game?.handleInput(
         r.round,
         uid,
-        String(e?.type)
+        String(e?.type),
+        s.id
       );
     
       if(r.round.game === 'quickdraw' && result === 'foul'){

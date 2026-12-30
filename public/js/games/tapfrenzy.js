@@ -1,10 +1,25 @@
 
 'use strict';
 
+function tapFrenzyCountUpdate(data) {
+  const count = Number(data?.count);
+
+  if (!Number.isFinite(count)) return;
+
+  tapCount = count;
+
+  const score = $('#tfScore');
+  if (score) {
+    score.textContent = String(count);
+  }
+}
 
 function tapFrenzyStart(data) {
   gameLocked = false;
   tapCount = 0;
+
+  socket.off('tf:count', tapFrenzyCountUpdate);
+  socket.on('tf:count', tapFrenzyCountUpdate);
 
   const duration = Number(data?.ms) || 10000;
   const end = Date.now() + duration;

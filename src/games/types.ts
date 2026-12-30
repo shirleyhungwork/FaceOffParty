@@ -12,7 +12,12 @@ export type StandardGameDependencies = {
 
 export type StandardGameController = {
   play(room: Room): Promise<StandardRound>;
-  handleInput(round: StandardRound, uid: string, type: string): void;
+  handleInput(
+    round: StandardRound,
+    uid: string,
+    type: string,
+    socketId?: string
+  ): void;
 };
 
 

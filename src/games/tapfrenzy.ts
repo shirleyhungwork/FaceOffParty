@@ -39,12 +39,28 @@ export function createTapFrenzyGame({ io, sleep }: StandardGameDependencies) {
     return round;
   }
 
-  function handleInput(round: StandardRound, uid: string, type: string) {
+  function handleInput(
+    round: StandardRound,
+    uid: string,
+    type: string,
+    socketId?: string
+  ) {
     if (type !== 'tap' || !round.open) return;
+  
     const now = Date.now();
+  
+    // Preserve the existing anti-autoclick rule.
     if (now - (round.last.get(uid) || 0) < 40) return;
+  
     round.last.set(uid, now);
     round.res.set(uid, (round.res.get(uid) || 0) + 10);
+  
+    // Send the authoritative accepted tap count to this player.
+    if (socketId) {
+      io.to(socketId).emit('tf:count', {
+        count: Math.round((round.res.get(uid) || 0) / 10)
+      });
+    }
   }
 
   function getResumeSnapshot(room: Room) {

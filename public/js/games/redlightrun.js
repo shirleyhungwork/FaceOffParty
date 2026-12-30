@@ -231,6 +231,13 @@ function redLightRunRender() {
     !me.finished;
 
   const phase = rlrState.phase;
+  const lastFoot = me?.lastFoot || null;
+
+  const nextFoot = lastFoot === 'left'
+    ? 'right'
+    : lastFoot === 'right'
+      ? 'left'
+      : null;
   const isRed = phase === 'red';
   const isYellow = phase === 'yellow';
 
@@ -274,18 +281,40 @@ function redLightRunRender() {
 
       <p class="rlr-message">${esc(rlrMessage)}</p>
 
+      <div class="rlr-step-guide">
+        <div class="rlr-last-step">
+          <span>LAST SUCCESSFUL STEP</span>
+          <strong>
+            ${lastFoot
+              ? lastFoot === 'left' ? '◀ LEFT FOOT' : 'RIGHT FOOT ▶'
+              : 'Not started yet'}
+          </strong>
+        </div>
+
+        <div class="rlr-next-step">
+          <span>NEXT STEP</span>
+          <strong>
+            ${nextFoot
+              ? nextFoot === 'left' ? '◀ LEFT FOOT' : 'RIGHT FOOT ▶'
+              : 'Either foot!'}
+          </strong>
+        </div>
+      </div>
+
       <div class="rlr-controls">
         <button
-          class="rlr-foot"
+          class="rlr-foot ${lastFoot === 'left' ? 'selected' : ''}"
           aria-label="Left foot"
+          aria-pressed="${lastFoot === 'left'}"
           onclick="redLightRunStep('left')"
           ${canMove ? '' : 'disabled'}>
           ◀
         </button>
 
         <button
-          class="rlr-foot"
+          class="rlr-foot ${lastFoot === 'right' ? 'selected' : ''}"
           aria-label="Right foot"
+          aria-pressed="${lastFoot === 'right'}"
           onclick="redLightRunStep('right')"
           ${canMove ? '' : 'disabled'}>
           ▶
