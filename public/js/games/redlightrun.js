@@ -34,14 +34,22 @@ function redLightRunUpdate(data) {
   const nextPhase = data?.phase;
 
   if (nextPhase && nextPhase !== previousPhase) {
-    if (nextPhase === 'green') {
-      partySfx('green');
-    } else if (nextPhase === 'yellow') {
-      partySfx('yellow');
-    } else if (nextPhase === 'red') {
-      partySfx('red');
-    }
+    if (nextPhase === 'green') partySfx('green');
+    else if (nextPhase === 'yellow') partySfx('yellow');
+    else if (nextPhase === 'red') partySfx('red');
   }
+
+  const previouslyFinished = new Set(
+    rlrState.players
+      .filter(p => p.finished)
+      .map(p => String(p.id))
+  );
+
+  data.players = data.players.map(p => ({
+    ...p,
+    justFinished:
+      p.finished && !previouslyFinished.has(String(p.id))
+  }));
 
   rlrState = data;
   redLightRunRender();
@@ -164,6 +172,7 @@ function redLightRunRenderArena(players, phase) {
       <div class="rlr-player-marker
         ${isMe ? 'mine' : ''}
         ${p.finished ? 'finished' : ''}
+        ${p.justFinished ? 'just-finished' : ''}
         ${isOffline ? 'offline' : ''}"
         style="left:${left}%;top:${top}%;--rlr-player-index:${index};"
         aria-label="${esc(p.name || 'Player')}">
@@ -201,7 +210,7 @@ function redLightRunRenderArena(players, phase) {
       <div class="rlr-field-decoration rlr-decoration-three">✦</div>
       <div class="rlr-field-decoration rlr-decoration-four">✿</div>
 
-      <div class="rlr-catcher">
+      <div class="rlr-catcher ${players.some(p => p.justFinished) ? 'celebrating' : ''}">
         <span class="rlr-catcher-eyes">${catcherFace}</span>
         <strong>${catcherText}</strong>
       </div>
