@@ -159,6 +159,7 @@ function partySfx(name) {
 // FaceOffParty Chill & Cheerful Background Music
 // ===================================
 let partyMusicAudio = null;
+let partyMusicTimer = null;
 let partyMusicEnabled =
   localStorage.getItem('faceoffparty.music') !== 'off';
 
