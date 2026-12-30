@@ -672,3 +672,11 @@ Keep vertical page scrolling available. */
   outline: 3px solid #fff18a;
   outline-offset: 2px;
 }
+
+
+/* Grey out the last foot used; keep the other button blue. */
+.rlr-foot.stepped {
+  background: #a3a3a3 !important;
+  box-shadow: 0 3px 0 #737373;
+  color: #ffffff;
+}

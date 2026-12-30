@@ -2271,3 +2271,12 @@ body,
   transform: translateY(3px);
   box-shadow: 0 2px 0 #d85d91;
 }
+
+/* Prevent accidental zoom while playing Tap Frenzy */
+.tf-stage,
+.tf-pad {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

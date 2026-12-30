@@ -50,6 +50,12 @@ function tapFrenzyStart(data) {
 
   const pad = $('#gamePad');
 
+  // Prevent mobile browser zoom and gesture interference.
+  pad.style.touchAction = 'none';
+  pad.style.userSelect = 'none';
+  pad.style.webkitUserSelect = 'none';
+  pad.style.webkitTouchCallout = 'none';
+
   pad.onpointerdown = event => {
     event.preventDefault();
 
