@@ -43,9 +43,114 @@ if (window.matchMedia('(min-width: 701px)').matches) {
 const $=s=>document.querySelector(s),ui=$('#ui');
 
 // ===================================
-// FaceOffParty background music
+// FaceOffParty music
 // ===================================
 
+
+/* ===================================
+   FaceOffParty Jelly Sound Effects
+=================================== */
+let partySfxContext = null;
+
+function partySfx(name) {
+  try {
+    const AudioContextClass =
+      window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContextClass) return;
+
+    if (!partySfxContext) {
+      partySfxContext = new AudioContextClass();
+    }
+
+    const ctx = partySfxContext;
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+
+    function tone(freq, duration, volume, type = 'sine', endFreq = null, delay = 0) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now + delay);
+
+      if (endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(
+          Math.max(1, endFreq),
+          now + delay + duration
+        );
+      }
+
+      gain.gain.setValueAtTime(0.001, now + delay);
+      gain.gain.exponentialRampToValueAtTime(
+        volume,
+        now + delay + 0.015
+      );
+      gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        now + delay + duration
+      );
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now + delay);
+      osc.stop(now + delay + duration + 0.025);
+    }
+
+    switch (name) {
+      case 'countdown':
+        tone(660, 0.12, 0.12, 'sine');
+        break;
+
+      case 'tap':
+        tone(520, 0.09, 0.13, 'sine', 760);
+        tone(920, 0.07, 0.045, 'sine', 620, 0.035);
+        break;
+
+      case 'go':
+        tone(520, 0.16, 0.13, 'sine');
+        tone(780, 0.22, 0.15, 'sine', 1040, 0.10);
+        break;
+
+      case 'foul':
+        tone(250, 0.22, 0.16, 'triangle', 110);
+        tone(170, 0.20, 0.10, 'sine', 90, 0.12);
+        break;
+
+      case 'success':
+        tone(660, 0.12, 0.13, 'sine');
+        tone(880, 0.14, 0.14, 'sine', null, 0.10);
+        tone(1046, 0.20, 0.13, 'sine', null, 0.20);
+        break;
+
+      case 'green':
+        tone(660, 0.14, 0.11, 'sine');
+        tone(880, 0.20, 0.13, 'sine', null, 0.10);
+        break;
+
+      case 'yellow':
+        tone(620, 0.20, 0.13, 'triangle');
+        tone(620, 0.20, 0.10, 'triangle', null, 0.24);
+        break;
+
+      case 'red':
+        tone(390, 0.25, 0.14, 'triangle', 260);
+        break;
+
+      case 'caught':
+        tone(440, 0.13, 0.13, 'sine', 300);
+        tone(300, 0.20, 0.12, 'triangle', 180, 0.12);
+        break;
+    }
+  } catch (error) {
+    console.warn('Sound effect unavailable:', error);
+  }
+}
 
 
 // ===================================
@@ -601,6 +706,7 @@ function connectSocket(onConnected){
   socket.on('qd:wait',()=>quickDrawWait());
   socket.on('qd:go',()=>quickDrawGo());
   socket.on('qd:foul', () => {
+    partySfx('foul');
     qdFouled = true;
     gameLocked = true;
   
@@ -2510,6 +2616,7 @@ function confirmGameReady(){
 function gameCountdown(data = {}) {
   const game = data.game || currentGame;
   const seconds = Number(data.n) || 3;
+  partySfx('countdown');
 
   const instructions = {
     quickdraw: 'Stay focused... wait for GO!',

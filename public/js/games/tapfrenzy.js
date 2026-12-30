@@ -41,6 +41,7 @@ function tapFrenzyStart(data) {
     if (gameLocked) return;
 
     tapCount++;
+    partySfx('tap');
     socket.emit('input', { type: 'tap' });
 
     const score = $('#tfScore');

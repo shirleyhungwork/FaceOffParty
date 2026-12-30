@@ -8,6 +8,10 @@ let rlrMessage = '';
 function redLightRunStart(data) {
   rlrState = data;
   rlrMessage = 'Green light! Move towards the catcher!';
+  partySfx(
+    data?.phase === 'yellow' ? 'yellow' :
+    data?.phase === 'red' ? 'red' : 'green'
+  );
 
   clearInterval(rlrTimer);
 
@@ -19,17 +23,33 @@ function redLightRunStart(data) {
   redLightRunRender();
 }
 
+
 function redLightRunUpdate(data) {
   if (!rlrState) {
     redLightRunStart(data);
     return;
   }
 
+  const previousPhase = rlrState.phase;
+  const nextPhase = data?.phase;
+
+  if (nextPhase && nextPhase !== previousPhase) {
+    if (nextPhase === 'green') {
+      partySfx('green');
+    } else if (nextPhase === 'yellow') {
+      partySfx('yellow');
+    } else if (nextPhase === 'red') {
+      partySfx('red');
+    }
+  }
+
   rlrState = data;
   redLightRunRender();
 }
 
+
 function redLightRunCaught(data) {
+  partySfx('caught');
   if (String(data?.playerId) === String(uid)) {
     rlrMessage = '🚨 Caught! You have been sent back!';
   } else {

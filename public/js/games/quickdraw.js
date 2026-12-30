@@ -81,6 +81,7 @@ function quickDrawGo() {
   }
 
   gameLocked = false;
+  partySfx('go');
 
   const pad = $('#gamePad');
   if (!pad) return;
@@ -108,6 +109,7 @@ function quickDrawGo() {
     if (gameLocked || qdFouled) return;
 
     gameLocked = true;
+    partySfx('success');
     socket.emit('input', { type: 'tap' });
 
     pad.classList.remove('qd-go');
