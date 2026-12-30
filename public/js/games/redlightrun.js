@@ -65,20 +65,24 @@ function redLightRunError(data) {
 }
 
 
-function redLightRunStep(foot) {
-    if (
-      !rlrState ||
-      !socket?.connected
-    ) {
-      return;
-    }
-  
-    // Always send movement input, including during red light.
-    // The server decides whether the player moves or gets caught.
-    socket.emit('input', {
-      type: 'redlightrun:step',
-      foot,
-    });
+function redLightRunStep(foot, event) {
+  event?.preventDefault();
+
+  if (!rlrState || !socket?.connected) return;
+
+  // Immediate visual feedback; the server remains authoritative.
+  document.querySelectorAll('.rlr-foot').forEach(button => {
+    const selected = button.getAttribute('aria-label') ===
+      (foot === 'left' ? 'Left foot' : 'Right foot');
+
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+
+  socket.emit('input', {
+    type: 'redlightrun:step',
+    foot,
+  });
 }
   
 
@@ -280,7 +284,7 @@ function redLightRunRender() {
         <button
           class="rlr-foot ${lastFoot === 'left' ? 'stepped' : ''}"
           aria-label="Left foot"
-          onclick="redLightRunStep('left')"
+          onpointerdown="redLightRunStep('left', event)"
           ${canMove ? '' : 'disabled'}>
           ◀
         </button>
@@ -288,7 +292,7 @@ function redLightRunRender() {
         <button
           class="rlr-foot ${lastFoot === 'right' ? 'stepped' : ''}"
           aria-label="Right foot"
-          onclick="redLightRunStep('right')"
+          onpointerdown="redLightRunStep('right', event)"
           ${canMove ? '' : 'disabled'}>
           ▶
         </button>
