@@ -46,38 +46,95 @@ const $=s=>document.querySelector(s),ui=$('#ui');
 // FaceOffParty background music
 // ===================================
 
+
+// ===================================
+// FaceOffParty Disco Arcade Jelly Music
+// ===================================
 let partyMusicContext = null;
+let partyMusicMaster = null;
+let partyMusicNoiseBuffer = null;
 let partyMusicTimer = null;
 let partyMusicStep = 0;
+
 let partyMusicEnabled =
   localStorage.getItem('faceoffparty.music') !== 'off';
+
 let partyMusicGame = '';
 
+// 120 BPM, 16 steps per bar.
+// A cheerful C-major / A-minor arcade-party melody.
 const PARTY_MELODY = [
-  523.25, 659.25, 783.99, 659.25,
-  587.33, 698.46, 880.00, 698.46,
-  659.25, 783.99, 987.77, 783.99,
-  698.46, 659.25, 587.33, 523.25,
-  783.99, 880.00, 987.77, 880.00,
-  783.99, 698.46, 659.25, 587.33,
-  523.25, 587.33, 659.25, 783.99,
-  659.25, 587.33, 523.25, 523.25
+  523.25, null, 659.25, 783.99,
+  null, 659.25, 880.00, null,
+  783.99, null, 659.25, 587.33,
+  null, 523.25, 659.25, 783.99
 ];
 
-function partyMusicNote(frequency, duration, volume, type='sine') {
-  if (!partyMusicContext) return;
+const PARTY_BASS = [
+  130.81, null, null, 130.81,
+  98.00, null, 98.00, null,
+  110.00, null, null, 110.00,
+  87.31, null, 87.31, null
+];
+
+function partyMusicSetup() {
+  if (partyMusicContext) return;
+
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
+
+  if (!AudioContextClass) return;
+
+  partyMusicContext = new AudioContextClass();
+
+  partyMusicMaster = partyMusicContext.createGain();
+  partyMusicMaster.gain.value = 0.22;
+  partyMusicMaster.connect(partyMusicContext.destination);
+
+  // Reusable noise source for claps and hi-hats.
+  partyMusicNoiseBuffer = partyMusicContext.createBuffer(
+    1,
+    partyMusicContext.sampleRate,
+    partyMusicContext.sampleRate
+  );
+
+  const noiseData = partyMusicNoiseBuffer.getChannelData(0);
+
+  for (let i = 0; i < noiseData.length; i++) {
+    noiseData[i] = Math.random() * 2 - 1;
+  }
+}
+
+function partyMusicTone(
+  frequency,
+  duration,
+  volume,
+  type = 'sine',
+  endFrequency = null
+) {
+  if (!partyMusicContext || !partyMusicMaster) return;
 
   const ctx = partyMusicContext;
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
 
   oscillator.type = type;
-  oscillator.frequency.value = frequency;
+  oscillator.frequency.setValueAtTime(
+    frequency,
+    ctx.currentTime
+  );
+
+  if (endFrequency) {
+    oscillator.frequency.exponentialRampToValueAtTime(
+      Math.max(1, endFrequency),
+      ctx.currentTime + duration
+    );
+  }
 
   gain.gain.setValueAtTime(0.001, ctx.currentTime);
   gain.gain.exponentialRampToValueAtTime(
-    volume,
-    ctx.currentTime + 0.015
+    Math.max(0.001, volume),
+    ctx.currentTime + 0.012
   );
   gain.gain.exponentialRampToValueAtTime(
     0.001,
@@ -85,37 +142,114 @@ function partyMusicNote(frequency, duration, volume, type='sine') {
   );
 
   oscillator.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(partyMusicMaster);
 
   oscillator.start();
   oscillator.stop(ctx.currentTime + duration + 0.02);
 }
 
+function partyMusicNoise(duration, volume, filterType, frequency) {
+  if (!partyMusicContext || !partyMusicNoiseBuffer) return;
+
+  const ctx = partyMusicContext;
+  const source = ctx.createBufferSource();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+
+  source.buffer = partyMusicNoiseBuffer;
+
+  filter.type = filterType;
+  filter.frequency.value = frequency;
+
+  gain.gain.setValueAtTime(volume, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    ctx.currentTime + duration
+  );
+
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(partyMusicMaster);
+
+  source.start();
+  source.stop(ctx.currentTime + duration);
+}
+
+function partyMusicKick() {
+  // Soft electronic disco kick.
+  partyMusicTone(125, 0.18, 0.42, 'sine', 42);
+}
+
+function partyMusicClap() {
+  // Short, filtered handclap.
+  partyMusicNoise(0.12, 0.12, 'bandpass', 1800);
+}
+
+function partyMusicHat() {
+  // Light retro hi-hat.
+  partyMusicNoise(0.045, 0.035, 'highpass', 6500);
+}
+
 function partyMusicTick() {
-  if (!partyMusicContext || partyMusicContext.state !== 'running') {
+  if (
+    !partyMusicContext ||
+    partyMusicContext.state !== 'running' ||
+    partyMusicGame === 'pianorush'
+  ) {
     return;
   }
 
-  const step = partyMusicStep % PARTY_MELODY.length;
-  const melodyNote = PARTY_MELODY[step];
+  const step = partyMusicStep % 16;
 
-  // Cute, bouncy melody.
-  partyMusicNote(melodyNote, 0.13, 0.045, 'square');
-
-  // Gentle bass on every fourth beat.
+  // Four-on-the-floor disco beat.
   if (step % 4 === 0) {
-    const bassNotes = [130.81, 146.83, 164.81, 174.61];
-    partyMusicNote(
-      bassNotes[Math.floor(step / 4) % 4],
-      0.28,
-      0.055,
+    partyMusicKick();
+  }
+
+  // Handclaps on beats two and four.
+  if (step === 4 || step === 12) {
+    partyMusicClap();
+  }
+
+  // Offbeat hi-hats.
+  if (step % 4 === 2) {
+    partyMusicHat();
+  }
+
+  // Funky syncopated bass.
+  const bassNote = PARTY_BASS[step];
+
+  if (bassNote) {
+    partyMusicTone(
+      bassNote,
+      0.20,
+      0.19,
       'triangle'
     );
   }
 
-  // Little bubbly accents.
-  if (step % 8 === 4) {
-    partyMusicNote(melodyNote * 2, 0.08, 0.018, 'sine');
+  // Retro arcade lead melody.
+  const melodyNote = PARTY_MELODY[step];
+
+  if (melodyNote) {
+    partyMusicTone(
+      melodyNote,
+      0.14,
+      0.10,
+      'square'
+    );
+  }
+
+  // Cute bubbly jelly sparkle.
+  if (step === 3 || step === 7 || step === 11 || step === 15) {
+    const sparkleNotes = [1046.50, 1318.51, 1567.98, 1318.51];
+
+    partyMusicTone(
+      sparkleNotes[(step / 4) % 4],
+      0.10,
+      0.045,
+      'sine'
+    );
   }
 
   partyMusicStep++;
@@ -125,27 +259,30 @@ function partyMusicUpdateButton() {
   const button = document.querySelector('#partyMusicToggle');
   if (!button) return;
 
-  button.textContent = partyMusicEnabled ? '🎵 Music ON' : '🔇 Music OFF';
+  button.textContent = partyMusicEnabled
+    ? '🎵 Music ON'
+    : '🔇 Music OFF';
 }
 
 async function partyMusicStart() {
-  if (!partyMusicEnabled || partyMusicGame === 'pianorush') return;
+  if (!partyMusicEnabled || partyMusicGame === 'pianorush') {
+    return;
+  }
 
   try {
-    const AudioContextClass =
-      window.AudioContext || window.webkitAudioContext;
+    partyMusicSetup();
 
-    if (!AudioContextClass) return;
-
-    if (!partyMusicContext) {
-      partyMusicContext = new AudioContextClass();
-    }
+    if (!partyMusicContext) return;
 
     await partyMusicContext.resume();
 
-    if (!partyMusicTimer && partyMusicGame !== 'pianorush') {
+    if (
+      !partyMusicTimer &&
+      partyMusicEnabled &&
+      partyMusicGame !== 'pianorush'
+    ) {
       partyMusicTick();
-      partyMusicTimer = setInterval(partyMusicTick, 155);
+      partyMusicTimer = setInterval(partyMusicTick, 125);
     }
   } catch (error) {
     console.warn('Background music unavailable:', error);
