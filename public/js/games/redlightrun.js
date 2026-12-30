@@ -285,6 +285,7 @@ function redLightRunRender() {
           class="rlr-foot ${lastFoot === 'left' ? 'stepped' : ''}"
           aria-label="Left foot"
           onpointerdown="redLightRunStep('left', event)"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();redLightRunStep('left')}"
           ${canMove ? '' : 'disabled'}>
           ◀
         </button>
@@ -293,6 +294,7 @@ function redLightRunRender() {
           class="rlr-foot ${lastFoot === 'right' ? 'stepped' : ''}"
           aria-label="Right foot"
           onpointerdown="redLightRunStep('right', event)"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();redLightRunStep('right')}"
           ${canMove ? '' : 'disabled'}>
           ▶
         </button>

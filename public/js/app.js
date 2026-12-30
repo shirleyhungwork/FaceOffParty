@@ -45,7 +45,7 @@ const $=s=>document.querySelector(s),ui=$('#ui');
 // ===================================
 // FaceOffParty music
 // ===================================
-
+let partyAudioWasPlayingWhenHidden = false;
 
 /* ===================================
    FaceOffParty Jelly Sound Effects
@@ -205,7 +205,9 @@ function partyMusicUpdateButton() {
 }
 
 async function partyMusicStart() {
+
   if (
+    document.hidden ||
     !partyMusicEnabled ||
     partyMusicGame === 'pianorush' ||
     partyMusicCountingDown
@@ -371,6 +373,32 @@ function partyMusicInit() {
     if (!button || button.disabled) return;
 
     partySfx('tap');
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      partyAudioWasPlayingWhenHidden =
+        !!partyMusicAudio &&
+        !partyMusicAudio.paused &&
+        partyMusicEnabled &&
+        partyMusicGame !== 'pianorush';
+  
+      if (partyMusicAudio) {
+        partyMusicAudio.pause();
+      }
+  
+      if (partySfxContext?.state === 'running') {
+        partySfxContext.suspend().catch(() => {});
+      }
+  
+      return;
+    }
+  
+    if (partyAudioWasPlayingWhenHidden) {
+      partyMusicStart();
+    }
+  
+    partyAudioWasPlayingWhenHidden = false;
   });
 }
 
